@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ensureGuestSession, fetchConversation, fetchConversations, fetchModels, getGuestToken, recordArenaTurn, sendChatMessage, setAuthToken, setGuestToken } from './api.js';
-import { buildErrorNotice } from './chatNotice.js';
+import { buildErrorNotice, formatNotice } from './chatNotice.js';
+import { setLanguage, translateOnce } from '../i18n.js';
 
 beforeEach(() => {
     localStorage.clear();
@@ -249,6 +250,23 @@ describe('stream errors', () => {
         await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'standUnavailable' });
     });
 
+    it.each([
+        [502, 'Bad gateway', 'The selected service is temporarily unavailable. Please try again later.'],
+        [200, 'event: error\ndata: {"code":"service_unavailable"}\n\n',
+            'The selected service is temporarily unavailable. Please try again later.'],
+        [200, 'data: {"choices":[{"delta":{"content":"Partial answer"}}]}\n\n',
+            'The response did not finish. Please try again.'],
+    ])('renders the English notice for a failed HTTP/SSE response', async (status, body, copy) => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
+        setLanguage('en');
+        try {
+            const notice = await send().catch(buildErrorNotice);
+            expect(formatNotice(translateOnce, notice)).toBe(copy);
+        } finally {
+            setLanguage('ru');
+        }
+    });
+
     it('reports premature EOF and leaves content events that already arrived intact', async () => {
         const onEvent = vi.fn();
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
@@ -267,6 +285,33 @@ describe('stream errors', () => {
             'data: {"id":"c1","choices":[{"delta":{"content":"Готово"}}]}\n\n', completion,
         ]) }));
         await expect(send()).resolves.toMatchObject({ content: 'Готово', completionId: 'c1' });
+    });
+
+    it.each([
+        ['data: [DONE]\n\n', false],
+        ['event: error\ndata: {"code":"service_unavailable"}\n\n', true],
+    ])('leaves the response open for server-side persistence after a terminal event', async (event, failed) => {
+        const cancel = vi.fn();
+        let controller;
+        const body = new ReadableStream({
+            start(stream) {
+                controller = stream;
+                stream.enqueue(new TextEncoder().encode(event));
+            },
+            cancel,
+        });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+        try {
+            if (failed) {
+                await expect(send()).rejects.toMatchObject({ code: 'service_unavailable' });
+            } else {
+                await expect(send()).resolves.toMatchObject({ content: '' });
+            }
+            expect(cancel).not.toHaveBeenCalled();
+            expect(body.locked).toBe(false);
+        } finally {
+            if (!cancel.mock.calls.length) controller.close();
+        }
     });
 
     it('uses a neutral connection notice for fetch and reader errors', async () => {

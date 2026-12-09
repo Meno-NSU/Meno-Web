@@ -826,10 +826,8 @@ export async function sendChatMessage({
         throw error;
     } finally {
         cleanupWait?.();
-        if (reader) {
-            void reader.cancel().catch(() => {});
-            reader.releaseLock();
-        }
+        // The backend can still be saving the turn after a terminal SSE event.
+        reader?.releaseLock();
     }
 }
 

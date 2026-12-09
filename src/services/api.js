@@ -518,6 +518,7 @@ export async function fetchContributorLeaderboard() {
 // answers are fine, mid-stream silence is the symptom we're worried about.
 export const CHAT_FIRST_TOKEN_TIMEOUT_MS = RESPONSE_TIMEOUT_MS; // 120s hard abort
 export const CHAT_SLOW_WARNING_MS = SLOW_WARNING_MS; // 40s soft notice
+const CHAT_FINISH_REASONS = new Set(['stop', 'length', 'tool_calls', 'content_filter', 'function_call']);
 
 export class ChatTimeoutError extends Error {
     constructor(modelId) {
@@ -561,6 +562,8 @@ export async function sendChatMessage({
         stream,
         messageCount: messages.length,
     });
+    let cleanupWait;
+    let reader;
     try {
         const payload = {
             model: modelId,
@@ -593,7 +596,19 @@ export async function sendChatMessage({
                 localAborter.abort();
             },
         });
-        const firstTokenTimer = waitTimers; // keep the name used by the clears below
+        cleanupWait = () => {
+            waitTimers.clear();
+            signal?.removeEventListener('abort', externalAbortHandler);
+        };
+        const requestFailure = (error) => {
+            if (timeoutFired || error?.name === 'AbortError') {
+                return abortErrorFor({ timeoutFired, error, modelId });
+            }
+            if (signal?.aborted) return new ChatAbortedError(modelId);
+            return Object.assign(new Error('Could not receive chat response', { cause: error }), {
+                code: 'transient_network',
+            });
+        };
 
         let res;
         try {
@@ -607,16 +622,11 @@ export async function sendChatMessage({
                 signal: localAborter.signal,
             });
         } catch (err) {
-            firstTokenTimer.clear();
-            if (signal) signal.removeEventListener('abort', externalAbortHandler);
-            if (timeoutFired || err?.name === 'AbortError') {
-                throw abortErrorFor({ timeoutFired, error: err, modelId });
-            }
-            throw err;
+            throw requestFailure(err);
         }
 
         if (!res.ok) {
-            let errorData = await res.text();
+            const errorData = await res.text().catch(() => '');
             let parsed = null;
             try { parsed = JSON.parse(errorData); } catch { /* ignore */ }
             apiLogger.error(`sendChatMessage failed with HTTP ${res.status}`, { rawError: errorData });
@@ -656,10 +666,10 @@ export async function sendChatMessage({
         // Handle Streaming Response
         apiLogger.debug('sendChatMessage (stream) processing started');
         if (!res.body) {
-            throw new Error('Streaming response body is missing');
+            throw Object.assign(new Error('Streaming response body is missing'), { code: 'stream_interrupted' });
         }
 
-        const reader = res.body.getReader();
+        reader = res.body.getReader();
         const decoder = new TextDecoder('utf-8');
         let fullContent = '';
         let chunkCount = 0;
@@ -667,6 +677,7 @@ export async function sendChatMessage({
         let completionId = null;
         let rawBuffer = '';
         let streamFinished = false;
+        let hasFinalChoice = false;
 
         const handleParsedEvent = (eventBlock) => {
             const parsedEvent = parseSseEventBlock(eventBlock);
@@ -722,22 +733,20 @@ export async function sendChatMessage({
                 return false;
             }
 
-            // The backend's own `event: error` carries the same payload as the
-            // error chunk that follows it; the chunk is where we act on it.
-            if (parsedEvent.eventType === 'error') {
-                return false;
+            const choice = data?.choices?.[0];
+            const namedError = parsedEvent.eventType === 'error';
+            if (namedError || data?.error || choice?.finish_reason === 'error') {
+                const error = data?.error ?? (namedError ? data : null);
+                throw Object.assign(new Error(error?.message || 'Chat stream returned an error'), {
+                    code: error?.code,
+                    until: error?.until,
+                    retryAfterSec: error?.retry_after_sec,
+                    retryId: error?.retry_id,
+                    retryable: error?.retryable,
+                    stage: error?.stage,
+                });
             }
-
-            // Default: OpenAI-compatible content/model events. An error chunk keeps
-            // its code so the notice can tell an unavailable model from the rest.
-            if (data?.error?.message) {
-                const err = new Error(data.error.message);
-                err.code = data.error.code;
-                err.until = data.error.until;
-                err.retryAfterSec = data.error.retry_after_sec;
-                err.stage = data.error.stage;
-                throw err;
-            }
+            if (CHAT_FINISH_REASONS.has(choice?.finish_reason)) hasFinalChoice = true;
 
             const parsedModelId = typeof data?.model === 'string' && data.model.trim()
                 ? data.model.trim()
@@ -749,13 +758,13 @@ export async function sendChatMessage({
                 }
             }
 
-            const textChunk = data.choices?.[0]?.delta?.content;
+            const textChunk = choice?.delta?.content;
             if (typeof textChunk === 'string' && textChunk.length > 0) {
                 fullContent += textChunk;
                 chunkCount += 1;
                 // First real content chunk arrived — cancel the wait timers
                 // so a long answer isn't aborted (and no late slow-warning).
-                firstTokenTimer.clear();
+                waitTimers.clear();
                 if (onEvent) {
                     onEvent({
                         type: 'content',
@@ -770,14 +779,12 @@ export async function sendChatMessage({
             return false;
         };
 
-        let readError = null;
         while (true) {
             let readResult;
             try {
                 readResult = await reader.read();
             } catch (err) {
-                readError = err;
-                break;
+                throw requestFailure(err);
             }
             const { done, value } = readResult;
             rawBuffer += decoder.decode(value || new Uint8Array(), { stream: !done });
@@ -798,27 +805,16 @@ export async function sendChatMessage({
 
             if (done) {
                 const trailingEvent = rawBuffer.trim();
-                if (trailingEvent) {
-                    handleParsedEvent(trailingEvent);
-                }
-                apiLogger.debug('sendChatMessage (stream) completed', {
-                    chunkCount,
-                    totalLength: fullContent.length,
-                });
+                streamFinished = !!trailingEvent && handleParsedEvent(trailingEvent);
                 break;
             }
         }
 
-        // Either the loop finished cleanly or `reader.read()` threw. Clear
-        // the timers either way; convert an abort into our typed error.
-        firstTokenTimer.clear();
-        if (signal) signal.removeEventListener('abort', externalAbortHandler);
-        if (readError) {
-            if (timeoutFired || readError?.name === 'AbortError') {
-                throw abortErrorFor({ timeoutFired, error: readError, modelId });
-            }
-            throw readError;
+        // Some chat providers close after a final choice instead of sending [DONE].
+        if (!streamFinished && !hasFinalChoice) {
+            throw Object.assign(new Error('Chat stream ended without a completion marker'), { code: 'stream_interrupted' });
         }
+        apiLogger.debug('sendChatMessage (stream) completed', { chunkCount, totalLength: fullContent.length });
 
         return {
             content: fullContent,
@@ -828,6 +824,12 @@ export async function sendChatMessage({
     } catch (error) {
         apiLogger.error('Error in sendChatMessage:', error);
         throw error;
+    } finally {
+        cleanupWait?.();
+        if (reader) {
+            void reader.cancel().catch(() => {});
+            reader.releaseLock();
+        }
     }
 }
 

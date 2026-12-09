@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ensureGuestSession, fetchConversation, fetchConversations, fetchModels, getGuestToken, recordArenaTurn, sendChatMessage, setAuthToken, setGuestToken } from './api.js';
+import { buildErrorNotice } from './chatNotice.js';
 
 beforeEach(() => {
     localStorage.clear();
@@ -202,6 +203,8 @@ describe('stream errors', () => {
         };
     };
 
+    const send = (options = {}) => sendChatMessage({ messages: [], modelId: 'm', stream: true, ...options });
+
     it('keeps the backend error code of an error sent inside the stream', async () => {
         const error = { message: 'Model unreachable', type: 'server_error', code: 'model_unreachable', stage: 'prepare' };
         const fetchMock = vi.fn().mockResolvedValue({
@@ -218,5 +221,62 @@ describe('stream errors', () => {
         await expect(
             sendChatMessage({ messages: [], modelId: 'm', knowledgeBaseId: 'kb', sessionId: 's', stream: true, onEvent: () => {} }),
         ).rejects.toMatchObject({ code: 'model_unreachable' });
+    });
+
+    it.each([
+        ['named SSE error', 'event: error\ndata: {"code":"transient_upstream_5xx","stage":"generation","retry_id":"c1"}\n\n'],
+        ['legacy SSE error', 'data: {"error":{"code":"transient_upstream_5xx"},"choices":[{"finish_reason":"error"}]}\n\n'],
+    ])('shows stand unavailability for a %s', async (_, event) => {
+        vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => ({
+            ok: true, body: sseBody([event, 'data: [DONE]\n\n']),
+        })));
+        await expect(send()).rejects.toMatchObject({ code: 'transient_upstream_5xx' });
+        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'standUnavailable' });
+    });
+
+    it('keeps retry and stage metadata when the named SSE error arrives alone', async () => {
+        const error = { message: 'Stand unavailable', code: 'service_unavailable', stage: 'prepare',
+                        retry_id: 'c1', retryable: true };
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
+            `event: error\ndata: ${JSON.stringify(error)}\n\n`,
+        ]) }));
+        await expect(send()).rejects.toMatchObject({ code: 'service_unavailable', stage: 'prepare',
+                                                   retryId: 'c1', retryable: true });
+    });
+
+    it('distinguishes an HTTP 502 from an interrupted successful response', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502, text: async () => 'Bad gateway' }));
+        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'standUnavailable' });
+    });
+
+    it('reports premature EOF and leaves content events that already arrived intact', async () => {
+        const onEvent = vi.fn();
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
+            'data: {"choices":[{"delta":{"content":"Часть ответа"},"finish_reason":null}]}\n\n',
+        ]) }));
+        await expect(send({ onEvent }).catch(buildErrorNotice)).resolves.toMatchObject({ key: 'streamInterrupted' });
+        expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'content', fullContent: 'Часть ответа' }));
+    });
+
+    it.each([
+        ['[DONE]', 'data: [DONE]\n\n'],
+        ['unframed final [DONE]', 'data: [DONE]'],
+        ['finish_reason without [DONE]', 'data: {"choices":[{"finish_reason":"stop"}]}\n\n'],
+    ])('accepts a normal completion using %s', async (_, completion) => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
+            'data: {"id":"c1","choices":[{"delta":{"content":"Готово"}}]}\n\n', completion,
+        ]) }));
+        await expect(send()).resolves.toMatchObject({ content: 'Готово', completionId: 'c1' });
+    });
+
+    it('uses a neutral connection notice for fetch and reader errors', async () => {
+        const connectionError = new TypeError('Failed to read response');
+        const reader = { read: vi.fn().mockRejectedValue(connectionError), cancel: vi.fn().mockResolvedValue(),
+                         releaseLock: vi.fn() };
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(connectionError)
+            .mockResolvedValueOnce({ ok: true, body: { getReader: () => reader } }));
+        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'requestDeliveryFailed' });
+        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'requestDeliveryFailed' });
+        expect(reader.releaseLock).toHaveBeenCalledOnce();
     });
 });

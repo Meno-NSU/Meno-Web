@@ -32,6 +32,16 @@ describe('buildErrorNotice — descriptor per code', () => {
     expect(buildErrorNotice({ code: 'model_rate_limited', until: null }))
       .toEqual({ kind: 'error', key: 'modelRateLimited', params: { hh: '??', mm: '??', mins: '?' } });
   });
+  it.each([
+    [{ code: 'stream_interrupted' }, 'streamInterrupted'],
+    [{ code: 'transient_network' }, 'requestDeliveryFailed'],
+    [{ code: 'transient_upstream_5xx' }, 'standUnavailable'],
+    [{ code: 'service_unavailable' }, 'standUnavailable'],
+    [{ httpStatus: 502 }, 'standUnavailable'],
+    [{ code: 'transient_network', httpStatus: 503 }, 'standUnavailable'],
+  ])('selects a specific notice for %j', (error, key) => {
+    expect(buildErrorNotice(error)).toEqual({ kind: 'error', key });
+  });
   it('unknown code → botUnavailable', () => {
     expect(buildErrorNotice({ code: 'whatever_else' })).toEqual({ kind: 'error', key: 'botUnavailable' });
   });
@@ -50,6 +60,18 @@ describe('formatNotice', () => {
     expect(formatNotice(translateOnce, buildStopNotice())).toBe('Остановлено');
     setLanguage('en');
     expect(formatNotice(translateOnce, buildStopNotice())).toBe('Stopped');
+  });
+  it.each([
+    ['streamInterrupted', 'Ответ не завершился. Попробуйте ещё раз.', 'The response did not finish. Please try again.'],
+    ['requestDeliveryFailed', 'Не удалось получить ответ от сервиса. Попробуйте ещё раз.',
+      'Could not get a response from the service. Please try again.'],
+    ['standUnavailable', 'Стенд временно недоступен. Попробуйте чуть позже.',
+      'The selected service is temporarily unavailable. Please try again later.'],
+  ])('renders the released messages in both languages for %s', (key, russian, english) => {
+    setLanguage('ru');
+    expect(formatNotice(translateOnce, { key })).toBe(russian);
+    setLanguage('en');
+    expect(formatNotice(translateOnce, { key })).toBe(english);
   });
 });
 

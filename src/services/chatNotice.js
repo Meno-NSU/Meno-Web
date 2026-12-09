@@ -37,6 +37,20 @@ export function buildErrorNotice(error, { load } = {}) {
     return { kind: 'error', key: 'coreModelUnavailable' };
   }
 
+  const status = error?.httpStatus;
+  if ((status >= 500 && status < 600) ||
+      ['service_unavailable', 'transient_upstream_5xx'].includes(code)) {
+    return { kind: 'error', key: 'standUnavailable' };
+  }
+
+  if (code === 'transient_network') {
+    return { kind: 'error', key: 'requestDeliveryFailed' };
+  }
+
+  if (code === 'stream_interrupted') {
+    return { kind: 'error', key: 'streamInterrupted' };
+  }
+
   return { kind: 'error', key: 'botUnavailable' };
 }
 

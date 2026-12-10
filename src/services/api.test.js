@@ -206,6 +206,24 @@ describe('stream errors', () => {
 
     const send = (options = {}) => sendChatMessage({ messages: [], modelId: 'm', stream: true, ...options });
 
+    it('passes the signed arena participant from the answer stream to the stored round', async () => {
+        const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, body: sseBody([
+            'data: {"id":"c1","choices":[{"delta":{"content":"A"}}]}\n\n',
+            'data: {"id":"c1","choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
+            'event: arena_participant\ndata: {"receipt":"signed-participant"}\n\n',
+            'data: [DONE]\n\n',
+        ]) }).mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) });
+        vi.stubGlobal('fetch', fetchMock);
+
+        const answer = await send({ arena: true });
+        expect(answer).toMatchObject({ content: 'A', participantReceipt: 'signed-participant' });
+        await recordArenaTurn({ sessionId: 's', question: 'q', turnIndex: 0, sides: [
+            { key: 'a', model: 'm', content: answer.content, participantReceipt: answer.participantReceipt },
+            { key: 'b', model: 'other', content: 'B' },
+        ] });
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body).sides[0].participant_receipt).toBe('signed-participant');
+    });
+
     it('keeps the backend error code of an error sent inside the stream', async () => {
         const error = { message: 'Model unreachable', type: 'server_error', code: 'model_unreachable', stage: 'prepare' };
         const fetchMock = vi.fn().mockResolvedValue({

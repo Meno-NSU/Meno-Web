@@ -13,6 +13,7 @@ import { formatNotice } from '../services/chatNotice.js';
 import { buildArenaHistories, arenaTurnIndex } from '../services/arenaHistory.js';
 import { groupSourcesByTitle, formatSourceUrl } from '../services/sourceGrouping.js';
 import { describeEntry, versionName } from '../services/versions.js';
+import { describeArenaParticipant } from '../services/arenaParticipants.js';
 import './ChatArea.css';
 import { ReasoningBlock, LoadingPhrase } from './ReasoningBlock.jsx';
 import { extractReasoning, hasReasoningBlock, endedAfterMs } from './reasoning.js';
@@ -429,7 +430,7 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
 
 // ── Arena Message bubble ─────────────────────────────────────────────────────
 // «version · model» for a model id, as the picker names it; also for ids no longer listed.
-function modelLabel(modelId, models, t) {
+function modelLabel(modelId, models, t, arenaSide) {
     if (!modelId) return '—';
     const entry = (models || []).find((m) => m.id === modelId) ?? {
         id: modelId,
@@ -438,6 +439,18 @@ function modelLabel(modelId, models, t) {
         provider: modelId.includes('@') && !modelId.endsWith('@menon-1.1') ? 'external' : undefined,
     };
     const d = describeEntry(entry);
+    if (arenaSide) {
+        const prefix = `${d.standId}@`;
+        const standVersion = arenaSide.kb?.startsWith(prefix) ? arenaSide.kb.slice(prefix.length) : entry.stand_version;
+        const participant = describeArenaParticipant({
+            model: d.llmId,
+            stand_id: d.standId,
+            stand_name: d.standName,
+            stand_version: standVersion,
+            llm_name: d.llmName,
+        }, t);
+        return [participant.label, participant.model].filter(Boolean).join(' · ');
+    }
     return `${versionName({ standId: d.standId, standName: d.standName }, t)} · ${d.llmName}`;
 }
 
@@ -541,6 +554,8 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                 kb_a: arenaData.a.kb,
                 model_b: arenaData.b.model,
                 kb_b: arenaData.b.kb,
+                participant_receipt_a: arenaData.a.participantReceipt,
+                participant_receipt_b: arenaData.b.participantReceipt,
                 winner,
                 response_a: arenaData.a.content || '',
                 response_b: arenaData.b.content || '',
@@ -586,7 +601,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                 <div className="arena-scroll" ref={scrollRef}>
                 <div className="arena-column a" style={{ flex: 1, backgroundColor: bgA, border: borderA, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
                     <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `A: ${modelLabel(arenaData.a.model, models, t)}` : 'Model A'}</span>
+                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `A: ${modelLabel(arenaData.a.model, models, t, arenaData.a)}` : 'Model A'}</span>
                         {arenaData.voted && arenaData.winner === 'a' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>
@@ -614,7 +629,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
 
                 <div className="arena-column b" style={{ flex: 1, backgroundColor: bgB, border: borderB, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
                     <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `B: ${modelLabel(arenaData.b.model, models, t)}` : 'Model B'}</span>
+                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `B: ${modelLabel(arenaData.b.model, models, t, arenaData.b)}` : 'Model B'}</span>
                         {arenaData.voted && arenaData.winner === 'b' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>

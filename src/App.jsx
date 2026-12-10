@@ -1200,9 +1200,10 @@ function App() {
             // though the other side may still be streaming. Avoids the
             // "two thinking phrases when only one is actually working"
             // confusion.
-            sideResults[sideKey] = { model: model.id, content: result?.content || '', sources: sideSources };
+            const participantReceipt = result?.participantReceipt;
+            sideResults[sideKey] = { model: model.id, content: result?.content || '', sources: sideSources, participantReceipt };
             setActiveChats((prev) => updateLastArenaMessageSide(prev, targetChatId, sideKey, (sideState) => ({
-              ...sideState, model: model.id, isStreaming: false,
+              ...sideState, model: model.id, isStreaming: false, participantReceipt,
             })));
           } catch (error) {
             const isExhausted = error instanceof ArenaPoolExhaustedError;
@@ -1255,8 +1256,8 @@ function App() {
               question: userMessage.content,
               turnIndex: turnIndexForThisRound,
               sides: [
-                { key: 'a', model: sideResults.a.model, knowledgeBaseId: kbId, content: sideResults.a.content, sources: sideResults.a.sources },
-                { key: 'b', model: sideResults.b.model, knowledgeBaseId: kbId, content: sideResults.b.content, sources: sideResults.b.sources },
+                { key: 'a', ...sideResults.a, knowledgeBaseId: kbId },
+                { key: 'b', ...sideResults.b, knowledgeBaseId: kbId },
               ],
             });
             // Stamp the index this round actually landed on so a later vote

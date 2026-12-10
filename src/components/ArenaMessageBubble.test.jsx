@@ -45,6 +45,8 @@ describe('ArenaMessageBubble vote handling', () => {
 
     it('marks the bubble voted=true after a successful POST (regression: stale-ref bug)', async () => {
         const bubble = makeBubble();
+        bubble.arenaData.a.participantReceipt = 'signed-a';
+        bubble.arenaData.b.participantReceipt = 'signed-b';
         let chats = makeChats(bubble);
         const setChats = vi.fn((updater) => { chats = updater(chats); });
         const fetchMock = vi.fn().mockResolvedValue({ ok: true });
@@ -67,6 +69,9 @@ describe('ArenaMessageBubble vote handling', () => {
         });
 
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toMatchObject({
+            participant_receipt_a: 'signed-a', participant_receipt_b: 'signed-b',
+        });
         // Both setChats calls should have run: the optimistic namesRevealed
         // update AND the success voted update. Critically, the FINAL chat
         // state must show voted=true — proving the bubble id match worked.
@@ -233,8 +238,8 @@ describe('ArenaMessageBubble vote handling', () => {
         const { container } = render(
             <ArenaMessageBubble message={bubble} chatId="chat-1" setChats={vi.fn()} isGenerating={false} question="q" messagesBeforeRound={[]} models={models} />,
         );
-        expect(screen.getByText('A: Менон 1.1 · Gemma 4 12B')).toBeTruthy();
-        expect(screen.getByText('B: Менон 1.0 · gone-model')).toBeTruthy();
+        expect(screen.getByText('A: Менон 2 Fast · Gemma 4 12B')).toBeTruthy();
+        expect(screen.getByText('B: Менон 1 Fast · gone-model')).toBeTruthy();
         expect(container.textContent).not.toMatch(/nsu-/);
     });
 
@@ -247,9 +252,26 @@ describe('ArenaMessageBubble vote handling', () => {
         const { container } = render(
             <ArenaMessageBubble message={bubble} chatId="chat-1" setChats={vi.fn()} isGenerating={false} question="q" messagesBeforeRound={[]} models={[]} />,
         );
-        expect(screen.getByText('A: ragu · x')).toBeTruthy();
-        expect(container.textContent).not.toMatch(/Менон 1\.0/);
-        expect(screen.getByText('B: Менон 1.1 · gemma-4-12B-it')).toBeTruthy();
+        expect(screen.getByText('A: Менон RAGU · x')).toBeTruthy();
+        expect(container.textContent).not.toMatch(/Менон 1 Fast/);
+        expect(screen.getByText('B: Менон 2 Fast · Gemma 4 12B')).toBeTruthy();
+    });
+
+    it.each([true, false])('reveals RAGU model names and the served graph after the vote (listed: %s)', (listed) => {
+        const bubble = makeBubble();
+        const kb = listed ? 'nsu-kb' : 'ragu@nsu-ragu-v6k3-r1-model-id-2026-11-20';
+        bubble.arenaData.a = { model: 'gemma-4-26B-A4B-it@ragu', kb, content: 'A' };
+        bubble.arenaData.b = { model: 'gemma-4-12B-it@ragu', kb, content: 'B' };
+        const models = listed ? [
+            { id: bubble.arenaData.a.model, stand_id: 'ragu', stand_name: 'RAGU v6k3-r1', llm_id: 'gemma-4-26B-A4B-it' },
+            { id: bubble.arenaData.b.model, stand_id: 'ragu', stand_name: 'RAGU v6k3-r1', llm_id: 'gemma-4-12B-it' },
+        ] : [];
+        const props = { chatId: 'chat-1', setChats: vi.fn(), isGenerating: false, question: 'q', messagesBeforeRound: [], models };
+        const { rerender } = render(<ArenaMessageBubble {...props} message={bubble} />);
+        expect(screen.queryByText(/Gemma 4/)).toBeNull();
+        rerender(<ArenaMessageBubble {...props} message={{ ...bubble, arenaData: { ...bubble.arenaData, voted: true, winner: 'b' } }} />);
+        expect(screen.getByText('A: Менон 6.3 RAGU · Gemma 4 26B')).toBeTruthy();
+        expect(screen.getByText('B: Менон 6.3 RAGU · Gemma 4 12B')).toBeTruthy();
     });
 
     it('renders a restored voted side with a null model as a dash', () => {
@@ -261,7 +283,7 @@ describe('ArenaMessageBubble vote handling', () => {
             <ArenaMessageBubble message={bubble} chatId="chat-1" setChats={vi.fn()} isGenerating={false} question="q" messagesBeforeRound={[]} models={[]} />,
         );
         expect(screen.getByText('A: —')).toBeTruthy();
-        expect(screen.getByText('B: Менон 1.0 · m-b')).toBeTruthy();
+        expect(screen.getByText('B: Менон 1 Fast · m-b')).toBeTruthy();
     });
 });
 

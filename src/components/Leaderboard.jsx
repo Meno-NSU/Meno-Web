@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Trophy, Users, X } from './icons.jsx';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Info, Trophy, Users, X } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import { fetchContributorLeaderboard } from '../services/api.js';
-import { describeEntry, versionName } from '../services/versions.js';
+import { describeArenaParticipant } from '../services/arenaParticipants.js';
 import './Leaderboard.css';
 
 // The contributor board is SEALED: `ContributorsTable` and `fetchContributorLeaderboard`
@@ -14,20 +15,98 @@ import './Leaderboard.css';
 // (see the legal package: G-9 / ИБ-22a) — flipping this flag alone is not enough.
 const CONTRIBUTOR_BOARD_ENABLED = false;
 
-function ArenaTable({ data }) {
+function ParticipantInfo({ participant }) {
     const { t } = useTranslation();
-    const versionsByStand = new Map();
-    for (const row of data) {
-        if (!row.stand_id) continue;
-        if (!versionsByStand.has(row.stand_id)) versionsByStand.set(row.stand_id, new Set());
-        versionsByStand.get(row.stand_id).add(row.stand_version ?? null);
-    }
-    const rowName = (row) => {
-        if (!row.stand_id) return row.model;
-        const d = describeEntry({ id: row.model, stand_id: row.stand_id, stand_name: row.stand_name, llm_name: row.llm_name });
-        return `${versionName(d, t)} · ${d.llmName}`;
+    const id = useId();
+    const anchor = useRef(null);
+    const bubble = useRef(null);
+    const [mode, setMode] = useState(null);
+    const open = mode !== null;
+
+    useLayoutEffect(() => {
+        if (!open) return;
+        const place = () => {
+            const rect = anchor.current.getBoundingClientRect();
+            const panel = bubble.current;
+            const margin = 12;
+            const left = Math.min(window.innerWidth - panel.offsetWidth - margin,
+                Math.max(margin, rect.left + (rect.width - panel.offsetWidth) / 2));
+            const top = rect.bottom + panel.offsetHeight + margin <= window.innerHeight
+                ? rect.bottom : Math.max(margin, rect.top - panel.offsetHeight);
+            panel.style.left = `${left}px`;
+            panel.style.top = `${top}px`;
+        };
+        place();
+        window.addEventListener('resize', place);
+        window.addEventListener('scroll', place, true);
+        return () => {
+            window.removeEventListener('resize', place);
+            window.removeEventListener('scroll', place, true);
+        };
+    }, [open]);
+
+    useEffect(() => {
+        if (!open) return;
+        const dismiss = (event) => {
+            if (!anchor.current?.contains(event.target) && !bubble.current?.contains(event.target)) setMode(null);
+        };
+        const escape = (event) => {
+            if (event.key === 'Escape') setMode(null);
+        };
+        document.addEventListener('pointerdown', dismiss);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', dismiss);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
+
+    const leave = (event) => {
+        if (event.relatedTarget instanceof Node &&
+            (anchor.current?.contains(event.relatedTarget) || bubble.current?.contains(event.relatedTarget))) return;
+        setMode((current) => current === 'hover' ? null : current);
     };
-    const showVersion = (row) => row.stand_id && row.stand_version && versionsByStand.get(row.stand_id).size > 1;
+
+    return (
+        <>
+            <button
+                ref={anchor}
+                className="setup-info"
+                type="button"
+                aria-label={t('arenaParticipantDetails')}
+                aria-expanded={open}
+                aria-controls={open ? id : undefined}
+                onMouseEnter={() => setMode((current) => current ?? 'hover')}
+                onMouseLeave={leave}
+                onClick={() => setMode((current) => current === 'pinned' ? null : 'pinned')}
+            >
+                <Info size={16} aria-hidden="true" />
+            </button>
+            {open && createPortal(
+                <div id={id} ref={bubble} className="setup-popup" role="region"
+                    aria-label={t('arenaParticipantDetails')} onMouseLeave={leave}>
+                    <span className="setup-popup-title">{participant.label}</span>
+                    <dl>
+                        <dt>{t('arenaParticipantModel')}</dt><dd>{participant.model}</dd>
+                        {participant.corpus && <>
+                            <dt>{t('arenaParticipantCorpus')}</dt><dd>{participant.corpus}</dd>
+                        </>}
+                        {participant.unknownRaguVersion && <>
+                            <dt>{t('arenaParticipantVersion')}</dt><dd>{t('arenaVersionNotRecorded')}</dd>
+                        </>}
+                        {participant.releaseDate && <>
+                            <dt>{t('arenaReleaseDate')}</dt><dd>{participant.releaseDate}</dd>
+                        </>}
+                    </dl>
+                </div>,
+                document.body,
+            )}
+        </>
+    );
+}
+
+function ArenaTable({ data }) {
+    const { t, lang } = useTranslation();
     return (
         <table className="leaderboard-table">
             <thead>
@@ -40,19 +119,25 @@ function ArenaTable({ data }) {
                 </tr>
             </thead>
             <tbody>
-                {data.map((row, i) => (
-                    <tr key={i} className={i < 3 ? `rank-${i + 1}` : ''}>
+                {data.map((row, i) => {
+                    const participant = describeArenaParticipant(row, t, lang);
+                    return (
+                    <tr key={JSON.stringify([row.model, row.knowledge_base])} className={i < 3 ? `rank-${i + 1}` : ''}>
                         <td className="rank-col" data-label={t('arenaRank')}>#{i + 1}</td>
                         <td data-label={t('arenaSetup')}>
-                            <div className="setup-name">{rowName(row)}</div>
-                            {!row.stand_id && row.knowledge_base && <div className="setup-kb" style={{fontSize: '0.85em', color: 'var(--text-2)'}}>{row.knowledge_base}</div>}
-                            {showVersion(row) && <div className="setup-kb" style={{fontSize: '0.85em', color: 'var(--text-2)'}}>{row.stand_version}</div>}
+                            <div className="setup-participant">
+                                <span className="setup-name">{[participant.label, participant.model].filter(Boolean).join(' · ')}</span>
+                                {(participant.releaseDate || participant.corpus || participant.unknownRaguVersion) && (
+                                    <ParticipantInfo participant={participant} />
+                                )}
+                            </div>
                         </td>
                         <td className="elo-col" data-label={t('arenaEloRating')} style={{fontWeight: 'bold', color: 'var(--primary)'}}>{row.elo}</td>
                         <td data-label={t('arenaWinRate')}>{row.win_rate}%</td>
                         <td data-label={t('arenaMatches')}>{row.matches}</td>
                     </tr>
-                ))}
+                    );
+                })}
                 {data.length === 0 && (
                     <tr>
                         <td colSpan="5" className="empty-row" style={{textAlign: 'center', padding: '2rem'}}>{t('arenaNoBattles')}</td>

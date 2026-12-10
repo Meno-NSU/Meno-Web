@@ -9,7 +9,9 @@ export const LEGACY_VERSIONS = new Set([MENON_10]);
 // What a chat starts in when the person has not picked a model: the first of these that is listed, usable and
 // available, else the first of them that is listed and usable. A choice names a version and, optionally, its model.
 export const DEFAULT_CHOICES = [
+  { standId: RAGU, llmId: 'gemma-4-26B-A4B-it' },
   { standId: RAGU, llmId: 'gemma-4-12B-it' },
+  { standId: MENON_11, llmId: 'gemma-4-26B-A4B-it' },
   { standId: MENON_11, llmId: 'gemma-4-12B-it' },
   { standId: MENON_10 },
 ];

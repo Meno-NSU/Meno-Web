@@ -145,6 +145,78 @@
     color: var(--text-1);
 }
 
+.setup-participant {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+}
+
+.setup-info {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.setup-info:hover,
+.setup-info[aria-expanded='true'] {
+    background: var(--surface-3);
+    color: var(--text-1);
+}
+
+.setup-info:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
+
+.setup-popup {
+    position: fixed;
+    z-index: 1200;
+    box-sizing: border-box;
+    width: min(18rem, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px);
+    overflow: auto;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-lg);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+
+.setup-popup-title {
+    display: block;
+    margin-bottom: 0.55rem;
+    font-weight: 600;
+}
+
+.setup-popup dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem 0.75rem;
+    margin: 0;
+}
+
+.setup-popup dt {
+    color: var(--text-secondary);
+}
+
+.setup-popup dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
 .rank-1 td {
     background: color-mix(in srgb, var(--primary) 10%, transparent);
 }

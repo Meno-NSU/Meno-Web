@@ -491,6 +491,7 @@ export async function recordArenaTurn({ sessionId, question, turnIndex, sides })
                 key: side.key,
                 model: side.model,
                 knowledge_base_id: side.knowledgeBaseId,
+                participant_receipt: side.participantReceipt,
                 content: side.content,
                 sources: side.sources || [],
             })),
@@ -675,6 +676,7 @@ export async function sendChatMessage({
         let chunkCount = 0;
         let responseModelId = null;
         let completionId = null;
+        let participantReceipt;
         let rawBuffer = '';
         let streamFinished = false;
         let hasFinalChoice = false;
@@ -690,6 +692,10 @@ export async function sendChatMessage({
             }
 
             const data = parsedEvent.data;
+            if (parsedEvent.eventType === 'arena_participant') {
+                participantReceipt = typeof data?.receipt === 'string' ? data.receipt : undefined;
+                return false;
+            }
 
             // The OpenAI response id (same across all chunks) — captured for feedback.
             if (data?.id && !completionId) {
@@ -820,6 +826,7 @@ export async function sendChatMessage({
             content: fullContent,
             modelId: responseModelId || modelId,
             completionId,
+            ...(participantReceipt ? { participantReceipt } : {}),
         };
     } catch (error) {
         apiLogger.error('Error in sendChatMessage:', error);

@@ -6,6 +6,7 @@ import {
   describeEntry,
   groupByVersion,
   versionName,
+  versionModelLabel,
   isUsable,
   isAvailable,
   rememberVersions,
@@ -131,7 +132,14 @@ describe('versionName', () => {
     const t = (k) => `T:${k}`
     expect(BUILTIN_VERSION_KEYS[MENON_11]).toBe('versionMenon11')
     expect(versionName({ standId: MENON_10, standName: 'x' }, t)).toBe('T:versionMenon10')
+    expect(versionName({ standId: 'ragu', standName: 'RAGU v6k3-r1' }, t)).toBe('T:versionRagu')
     expect(versionName({ standId: 'lab', standName: 'RAGU' }, t)).toBe('RAGU')
+  })
+
+  it('retains model names for other engines or versions', () => {
+    const t = (k) => `T:${k}`
+    expect(versionModelLabel({ standId: 'ragu', llmId: 'meno-lite', llmName: 'Lite' }, t)).toBe('T:versionRagu · Lite')
+    expect(versionModelLabel({ standId: 'lab', standName: 'Lab', llmId: 'gemma-4-12B-it', llmName: 'Gemma' }, t)).toBe('Lab · Gemma')
   })
 })
 

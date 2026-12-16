@@ -58,7 +58,7 @@ import { shouldShowSurvey } from './services/surveyGate.js';
 import { forgetFeedback } from './services/feedbackSync.js';
 import { hasSeenArenaIntro, markArenaIntroSeen } from './services/arenaIntro.js';
 import { watchFrameRate, isLowFrameRate } from './services/frameRate.js';
-import { chatCatalog, rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
+import { chatCatalog, primaryForReserve, isAvailable, isUsable, rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
 import { translateOnce as i18nLookup } from './i18n.js';
 import { buildErrorNotice, buildStopNotice } from './services/chatNotice.js';
 import { dropTrailingNotice } from './services/chatTurns.js';
@@ -324,6 +324,41 @@ function applyChatNotice(chats, chatId, notice) {
 }
 
 function App() {
+  const appRef = useRef(null);
+  useEffect(() => {
+    const app = appRef.current;
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    let frame = null;
+    const syncViewport = () => {
+      frame = null;
+      // The keyboard can shrink and pan the visible area without changing dvh.
+      // Leave pinch-zoom to the browser instead of reflowing the chat around it.
+      if (viewport.height > 0 && Math.abs(viewport.scale - 1) < 0.01) {
+        app.style.setProperty('--chat-viewport-height', `${viewport.height}px`);
+        app.style.setProperty('--chat-viewport-top', `${Math.max(0, viewport.offsetTop)}px`);
+        app.dataset.visualViewport = '';
+      } else {
+        app.style.removeProperty('--chat-viewport-height');
+        app.style.removeProperty('--chat-viewport-top');
+        delete app.dataset.visualViewport;
+      }
+    };
+    const scheduleViewportSync = () => {
+      if (frame === null) frame = window.requestAnimationFrame(syncViewport);
+    };
+
+    syncViewport();
+    viewport.addEventListener('resize', scheduleViewportSync);
+    viewport.addEventListener('scroll', scheduleViewportSync);
+    return () => {
+      viewport.removeEventListener('resize', scheduleViewportSync);
+      viewport.removeEventListener('scroll', scheduleViewportSync);
+      if (frame !== null) window.cancelAnimationFrame(frame);
+    };
+  }, []);
+
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -1300,10 +1335,26 @@ function App() {
 
         const controller = new AbortController();
         abortControllersRef.current.set(targetChatId, controller);
+        // A tab opened during maintenance may still know only the reserve.
+        // Recheck just that case, once, before posting any conversation data.
+        let modelId = requestConfig.modelId;
+        const primary = primaryForReserve(modelId);
+        if (primary) {
+          const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(1500)]);
+          const { models: fresh } = await refreshModels({ signal });
+          if (controller.signal.aborted) throw Object.assign(new Error('Stopped'), { code: 'user_stopped' });
+          if (fresh.some((m) => m.id === primary && isUsable(m) && isAvailable(m))) {
+            modelId = primary;
+            setModels(fresh);
+            setActiveChats((prev) => updateLastMessageInChat(prev, targetChatId, (message) =>
+              message?.role === 'assistant' && message.isStreaming && !message.isArena
+                ? { ...message, requestModelId: primary } : message));
+          }
+        }
         const result = await sendChatMessage({
           messages: messageHistoryForSend,
           signal: controller.signal,
-          modelId: requestConfig.modelId,
+          modelId,
           knowledgeBaseId: requestConfig.knowledgeBaseId,
           sessionId: requestConfig.sessionId,
           stream: true,
@@ -1685,7 +1736,7 @@ function App() {
   const listedChats = sortedChats.filter((chat) => !isEmptyDraft(chat));
 
   return (
-    <div className="app-container">
+    <div className="app-container" ref={appRef}>
       <Sidebar
         isOpen={isSidebarOpen}
         toggleSidebar={toggleSidebar}

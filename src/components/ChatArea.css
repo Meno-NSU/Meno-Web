@@ -181,14 +181,11 @@
 
 .chat-container {
     flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     position: relative;
     overflow: hidden;
-    /* iOS Safari quirk: 100vh includes the address bar so the chat input
-       gets pushed off-screen. `dvh` tracks the actual visible viewport. */
-    height: calc(100vh - 60px);
-    height: calc(100dvh - 60px);
 }
 
 .chat-container.empty-state {
@@ -218,6 +215,7 @@
 
 .chat-messages {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     /* Only vertical scrolling: anything wider than the column (tables, code)
        scrolls inside its own box. */
@@ -562,6 +560,7 @@
 }
 
 .chat-input-wrapper {
+    flex-shrink: 0;
     width: 100%;
     padding: 1rem;
     padding-bottom: 2rem;
@@ -572,6 +571,29 @@
 .chat-input-wrapper.centered {
     background: transparent;
     max-width: 900px;
+}
+
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+    .chat-container.empty-state {
+        justify-content: flex-end;
+    }
+
+    .chat-container.empty-state .empty-chat-hero {
+        position: static;
+        flex: 1;
+        min-height: 0;
+        justify-content: center;
+        margin-bottom: 0;
+        overflow: hidden;
+    }
+
+    .chat-container.empty-state .chat-input-wrapper.centered {
+        transform: none;
+    }
+
+    .chat-input-wrapper {
+        padding: 0.375rem 0.5rem 0.25rem;
+    }
 }
 
 /* ══════════════════════════════════════════════════════════

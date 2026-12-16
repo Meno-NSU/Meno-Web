@@ -159,6 +159,18 @@ body {
   overflow: hidden;
 }
 
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  .app-container {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--chat-viewport-top, 0px);
+  }
+
+  .app-container[data-visual-viewport] {
+    height: var(--chat-viewport-height);
+  }
+}
+
 .main-content {
   flex: 1;
   /* Flex children default to `min-width: auto` (content-based) which

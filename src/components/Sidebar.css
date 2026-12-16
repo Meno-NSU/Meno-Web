@@ -305,7 +305,7 @@
 @media (max-width: 768px) {
     .sidebar {
         position: fixed;
-        top: 0;
+        top: var(--chat-viewport-top, 0px);
         left: 0;
         height: 100vh;
         height: 100dvh;
@@ -315,6 +315,10 @@
         box-shadow: 4px 0 12px rgba(0, 0, 0, 0.2);
         /* Overlay drawer: a fuller slide reads better than the desktop nudge. */
         animation: sidebarDrawerIn 0.25s ease;
+    }
+
+    .app-container[data-visual-viewport] .sidebar {
+        height: var(--chat-viewport-height);
     }
 
     @keyframes sidebarDrawerIn {

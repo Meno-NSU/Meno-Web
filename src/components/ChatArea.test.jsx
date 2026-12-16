@@ -4,11 +4,6 @@ import { readFileSync } from 'node:fs';
 import ChatArea from './ChatArea.jsx';
 import { setLanguage } from '../i18n.js';
 
-// jsdom doesn't implement scrollIntoView; ChatArea's mount effect calls it via
-// scrollToBottom() to snap to the latest message. Stub it so render() doesn't
-// throw — this file is the first direct render test of ChatArea.
-Element.prototype.scrollIntoView = vi.fn();
-
 afterEach(() => { cleanup(); setLanguage('ru'); });
 
 const baseProps = {
@@ -28,6 +23,20 @@ const baseProps = {
 const stopped = (content) => ({
   role: 'assistant', content, interrupted: true,
   notice: { kind: 'stopped', key: 'stopped' }, retry: { userText: 'q' },
+});
+
+it('scrolls the message list on a new turn and leaves it in place during streaming', () => {
+  const question = { role: 'user', content: 'q' };
+  const { container, rerender } = render(<ChatArea {...baseProps} messages={[question]} />);
+  const list = container.querySelector('.chat-messages');
+  Object.defineProperty(list, 'scrollHeight', { value: 420 });
+
+  rerender(<ChatArea {...baseProps} messages={[question, { role: 'assistant', content: '' }]} />);
+  expect(list.scrollTop).toBe(420);
+
+  list.scrollTop = 200;
+  rerender(<ChatArea {...baseProps} messages={[question, { role: 'assistant', content: 'token' }]} />);
+  expect(list.scrollTop).toBe(200);
 });
 
 describe('ChatArea — stop / retry', () => {
@@ -101,7 +110,7 @@ describe('ChatArea — answer labels', () => {
         { role: 'assistant', content: 'a', responseModelId: 'gemma-4-12B-it@ragu' },
       ]} />,
     );
-    expect(container.querySelector('.message-model-label').textContent).toBe('RAGU · Gemma 4 12B');
+    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 6.3 RAGU');
   });
 
   it('labels an answer whose model is no longer listed by its id suffix', () => {
@@ -111,7 +120,7 @@ describe('ChatArea — answer labels', () => {
         { role: 'assistant', content: 'a', responseModelId: 'gemma-4-12B-it@menon-1.1' },
       ]} />,
     );
-    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 1.1 · gemma-4-12B-it');
+    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 2 Fast');
   });
 });
 
@@ -160,7 +169,7 @@ describe('ChatArea — a failed answer', () => {
     const { container, getByText } = render(<ChatArea {...baseProps} messages={[{ role: 'user', content: 'q' }, failed()]} />);
     expect(container.querySelector('.agent-thinking-block')).toBeNull();
     expect(container.textContent).not.toMatch(/stage_|Переформулировка/);
-    expect(getByText(/технические работы/)).toBeTruthy();
+    expect(getByText(/не удалось завершить ответ/i)).toBeTruthy();
   });
 
   it('puts Retry under the notice text, not beside it', () => {
@@ -298,7 +307,7 @@ describe('ChatArea — a stopped answer has one status', () => {
     const { container } = render(<ChatArea {...baseProps} messages={messages} />);
     const answer = lastAnswer(container);
     expect(answer.querySelector('.agent-thinking-summary').textContent).toBe('Обработка заняла 0.3 сек');
-    expect(answer.querySelector('.message-notice-text').textContent).toMatch(/технические работы/);
+    expect(answer.querySelector('.message-notice-text').textContent).toMatch(/не удалось завершить ответ/i);
     expect(answer.textContent).not.toMatch(/Остановлено/);
     expect(answer.querySelector('.spinning')).toBeNull();
     expect(answer.querySelectorAll('.retry-btn')).toHaveLength(1);

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ChevronDown, ChevronRight, AlertCircle, Lock, Check, Circle, Schedule, CloudOff } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import Tooltip from './Tooltip.jsx';
-import { MENON_10, LEGACY_VERSIONS, describeEntry, groupByVersion, versionName, isUsable, isAvailable } from '../services/versions.js';
+import { MENON_10, LEGACY_VERSIONS, describeEntry, groupByVersion, versionName, versionModelName, isUsable, isAvailable } from '../services/versions.js';
 import './VersionPicker.css';
 
 function StatusIcon({ state }) {
@@ -124,7 +124,7 @@ function VersionRow({ name, legacy, group, current, currentModelName, onChoose, 
                 {name}
                 {legacy && <> <span className="version-row-tag">{t('versionLegacy')}</span></>}
             </span>
-            {current && <span className="version-row-model">{currentModelName}</span>}
+            {current && currentModelName && <span className="version-row-model">{currentModelName}</span>}
             {unavailable && <span className="model-item-state">{t('versionUnavailable')}</span>}
             {!unavailable && !single && <ChevronRight size={16} className="version-row-chevron" />}
             {!unavailable && single && current && <span className="model-item-check"><Check size={16} /></span>}
@@ -173,6 +173,8 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
     const currentEntry = models.find(m => m.id === selectedModel);
     const current = currentEntry ? describeEntry(currentEntry) : null;
     const currentGroup = current && groups.find(g => g.standId === current.standId);
+    const currentVersionName = currentGroup && versionName(currentGroup, t);
+    const currentModelName = current && versionModelName(current);
     // A refreshed list may drop the open version: go back to step 1 for good, so the
     // version coming back in a later list does not reopen a stale step 2.
     const openGroup = groups.find(g => g.standId === openStandId) ?? null;
@@ -232,11 +234,10 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
         );
     };
 
-    // The accessible name is what the trigger shows (version · model); the tooltip
-    // sentence describes it.
+    // The accessible name includes the same labels as the visible trigger.
     const triggerName = !hasModels
         ? t('noModelsAvailable')
-        : current ? `${versionName(currentGroup, t)} · ${current.llmName}` : t('model');
+        : current ? [currentVersionName, currentModelName].filter(Boolean).join(' · ') : t('model');
 
     return (
         <div className="model-dropdown" ref={rootRef}>
@@ -262,8 +263,8 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
                     <span className="model-dropdown-label">
                         {!hasModels ? t('noModelsAvailable') : current ? (
                             <>
-                                <span className="version-trigger-version">{versionName(currentGroup, t)}</span>
-                                <span className="version-trigger-model">{current.llmName}</span>
+                                <span className="version-trigger-version">{currentVersionName}</span>
+                                {currentModelName && <span className="version-trigger-model">{currentModelName}</span>}
                             </>
                         ) : t('model')}
                     </span>
@@ -302,7 +303,7 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
                                     legacy={LEGACY_VERSIONS.has(g.standId)}
                                     group={g}
                                     current={g.standId === current?.standId}
-                                    currentModelName={current?.llmName}
+                                    currentModelName={currentModelName}
                                     onChoose={() => handleChoose(g)}
                                     autoFocus={g.standId === returnStandId}
                                 />

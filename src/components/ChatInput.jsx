@@ -42,9 +42,12 @@ export default function ChatInput({ onSend, onStop, generating = false, disabled
     };
 
     useEffect(() => {
-        // Focus input on mount
-        if (!isSendBlocked) {
-            textareaRef.current?.focus();
+        const mobile = window.matchMedia?.('(max-width: 768px), (hover: none) and (pointer: coarse)')?.matches;
+        const textarea = textareaRef.current;
+        // On touch screens the keyboard opens in response to the user's tap.
+        // Keep desktop's quick start only while no control owns focus.
+        if (!mobile && textarea && !textarea.disabled && document.activeElement === document.body) {
+            textarea.focus({ preventScroll: true });
         }
     }, [isSendBlocked]);
 

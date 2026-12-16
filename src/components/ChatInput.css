@@ -194,9 +194,22 @@
     display: block;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
     .input-container {
-        padding: 0.5rem;
+        padding: 0.125rem 0.25rem;
+    }
+
+    .input-form {
+        padding: 0.45rem 0.65rem;
+    }
+
+    .chat-textarea {
+        max-height: min(200px, max(24px, calc(var(--chat-viewport-height, 100vh) - 9.5rem)));
+    }
+
+    .input-footer {
+        margin-top: 0.25rem;
+        line-height: 1.2;
     }
 
     .input-container .kb-selector-wrapper {

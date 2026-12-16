@@ -2,6 +2,15 @@ export const MENON_10 = 'menon-1.0';
 export const MENON_11 = 'menon-1.1';
 export const RAGU = 'ragu';
 
+const LLM_NAMES = new Map([
+  ['gemma-4-12B-it', 'Gemma 4 12B'],
+  ['gemma-4-26B-A4B-it', 'Gemma 4 26B'],
+]);
+
+export function knownLlmName(id) {
+  return LLM_NAMES.get(id);
+}
+
 // The versions in the menu, best first. A version not named here comes after them, and a legacy one comes last.
 const VERSION_ORDER = [RAGU, MENON_11];
 export const LEGACY_VERSIONS = new Set([MENON_10]);
@@ -13,6 +22,10 @@ const RESERVE = 'gemma-4-12B-it';
 const CHAT_ROUTES = [RAGU, MENON_11, MENON_10].map((stand) =>
   [PRIMARY, RESERVE].map((llm) => stand === MENON_10 ? llm : `${llm}@${stand}`),
 );
+
+export function primaryForReserve(id) {
+  return CHAT_ROUTES.find(([, reserve]) => reserve === id)?.[0];
+}
 
 // What a chat starts in when the person has not picked a model: the first of these that is listed, usable and
 // available, else the first of them that is listed and usable. A choice names a version and, optionally, its model.
@@ -27,6 +40,7 @@ export const DEFAULT_CHOICES = [
 export const BUILTIN_VERSION_KEYS = {
   'menon-1.0': 'versionMenon10',
   'menon-1.1': 'versionMenon11',
+  ragu: 'versionRagu',
 };
 
 export function describeEntry(entry) {
@@ -80,6 +94,18 @@ export function groupByVersion(models) {
 export function versionName(group, t) {
   const key = BUILTIN_VERSION_KEYS[group.standId];
   return key ? t(key) : group.standName;
+}
+
+export function versionModelName(entry) {
+  const gemma = 'gemma-4-12B-it';
+  if (Object.hasOwn(BUILTIN_VERSION_KEYS, entry.standId)
+      && (entry.llmId === gemma || entry.llmId === `${gemma}@${entry.standId}`)) return '';
+  return entry.llmName;
+}
+
+export function versionModelLabel(entry, t, { showModel = false } = {}) {
+  const model = showModel ? knownLlmName(entry.llmId) ?? entry.llmName : versionModelName(entry);
+  return [versionName(entry, t), model].filter(Boolean).join(' · ');
 }
 
 export const isUsable = (entry) => !entry.requires_auth;

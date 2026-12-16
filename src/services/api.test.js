@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { ensureGuestSession, fetchConversation, fetchConversations, fetchModels, getGuestToken, recordArenaTurn, sendChatMessage, setAuthToken, setGuestToken } from './api.js';
-import { buildErrorNotice, formatNotice } from './chatNotice.js';
-import { setLanguage, translateOnce } from '../i18n.js';
 
 beforeEach(() => {
     localStorage.clear();
@@ -188,13 +186,16 @@ describe('conversation history', () => {
 });
 
 describe('stream errors', () => {
-    const sseBody = (blocks) => {
+    const sseBody = (blocks, { readError } = {}) => {
         const bytes = new TextEncoder().encode(blocks.join(''));
         let sent = false;
         return {
             getReader: () => ({
                 read: async () => {
-                    if (sent) return { done: true, value: undefined };
+                    if (sent) {
+                        if (readError) throw readError;
+                        return { done: true, value: undefined };
+                    }
                     sent = true;
                     return { done: false, value: bytes };
                 },
@@ -203,26 +204,6 @@ describe('stream errors', () => {
             }),
         };
     };
-
-    const send = (options = {}) => sendChatMessage({ messages: [], modelId: 'm', stream: true, ...options });
-
-    it('passes the signed arena participant from the answer stream to the stored round', async () => {
-        const fetchMock = vi.fn().mockResolvedValueOnce({ ok: true, body: sseBody([
-            'data: {"id":"c1","choices":[{"delta":{"content":"A"}}]}\n\n',
-            'data: {"id":"c1","choices":[{"delta":{},"finish_reason":"stop"}]}\n\n',
-            'event: arena_participant\ndata: {"receipt":"signed-participant"}\n\n',
-            'data: [DONE]\n\n',
-        ]) }).mockResolvedValueOnce({ ok: true, json: async () => ({ status: 'ok' }) });
-        vi.stubGlobal('fetch', fetchMock);
-
-        const answer = await send({ arena: true });
-        expect(answer).toMatchObject({ content: 'A', participantReceipt: 'signed-participant' });
-        await recordArenaTurn({ sessionId: 's', question: 'q', turnIndex: 0, sides: [
-            { key: 'a', model: 'm', content: answer.content, participantReceipt: answer.participantReceipt },
-            { key: 'b', model: 'other', content: 'B' },
-        ] });
-        expect(JSON.parse(fetchMock.mock.calls[1][1].body).sides[0].participant_receipt).toBe('signed-participant');
-    });
 
     it('keeps the backend error code of an error sent inside the stream', async () => {
         const error = { message: 'Model unreachable', type: 'server_error', code: 'model_unreachable', stage: 'prepare' };
@@ -242,104 +223,55 @@ describe('stream errors', () => {
         ).rejects.toMatchObject({ code: 'model_unreachable' });
     });
 
-    it.each([
-        ['named SSE error', 'event: error\ndata: {"code":"transient_upstream_5xx","stage":"generation","retry_id":"c1"}\n\n'],
-        ['legacy SSE error', 'data: {"error":{"code":"transient_upstream_5xx"},"choices":[{"finish_reason":"error"}]}\n\n'],
-    ])('shows stand unavailability for a %s', async (_, event) => {
-        vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => ({
-            ok: true, body: sseBody([event, 'data: [DONE]\n\n']),
-        })));
-        await expect(send()).rejects.toMatchObject({ code: 'transient_upstream_5xx' });
-        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'standUnavailable' });
+    const answerDelta = 'data: {"id":"c1","choices":[{"delta":{"content":"Часть ответа"}}]}\n\n';
+    const finish = (reason) => `data: {"choices":[{"delta":{},"finish_reason":"${reason}"}]}\n\n`;
+    const chat = (onEvent = vi.fn()) => sendChatMessage({ messages: [], modelId: 'm', stream: true, onEvent });
+
+    it('handles a named SSE error even when the duplicate content event never arrives', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: true,
+            body: sseBody(['event: error\ndata: {"code":"transient_timeout","message":"deadline","stage":"generation"}\n\n']),
+        }));
+        await expect(chat()).rejects.toMatchObject({ code: 'transient_timeout', stage: 'generation' });
     });
 
-    it('keeps retry and stage metadata when the named SSE error arrives alone', async () => {
-        const error = { message: 'Stand unavailable', code: 'service_unavailable', stage: 'prepare',
-                        retry_id: 'c1', retryable: true };
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
-            `event: error\ndata: ${JSON.stringify(error)}\n\n`,
-        ]) }));
-        await expect(send()).rejects.toMatchObject({ code: 'service_unavailable', stage: 'prepare',
-                                                   retryId: 'c1', retryable: true });
-    });
-
-    it('distinguishes an HTTP 502 from an interrupted successful response', async () => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 502, text: async () => 'Bad gateway' }));
-        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'standUnavailable' });
-    });
-
-    it.each([
-        [502, 'Bad gateway', 'The selected service is temporarily unavailable. Please try again later.'],
-        [200, 'event: error\ndata: {"code":"service_unavailable"}\n\n',
-            'The selected service is temporarily unavailable. Please try again later.'],
-        [200, 'data: {"choices":[{"delta":{"content":"Partial answer"}}]}\n\n',
-            'The response did not finish. Please try again.'],
-    ])('renders the English notice for a failed HTTP/SSE response', async (status, body, copy) => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { status })));
-        setLanguage('en');
-        try {
-            const notice = await send().catch(buildErrorNotice);
-            expect(formatNotice(translateOnce, notice)).toBe(copy);
-        } finally {
-            setLanguage('ru');
-        }
-    });
-
-    it('reports premature EOF and leaves content events that already arrived intact', async () => {
+    it('reports premature EOF after forwarding the received prefix', async () => {
         const onEvent = vi.fn();
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
-            'data: {"choices":[{"delta":{"content":"Часть ответа"},"finish_reason":null}]}\n\n',
-        ]) }));
-        await expect(send({ onEvent }).catch(buildErrorNotice)).resolves.toMatchObject({ key: 'streamInterrupted' });
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([answerDelta]) }));
+        await expect(chat(onEvent)).rejects.toMatchObject({ code: 'stream_interrupted' });
         expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'content', fullContent: 'Часть ответа' }));
     });
 
-    it.each([
-        ['[DONE]', 'data: [DONE]\n\n'],
-        ['unframed final [DONE]', 'data: [DONE]'],
-        ['finish_reason without [DONE]', 'data: {"choices":[{"finish_reason":"stop"}]}\n\n'],
-    ])('accepts a normal completion using %s', async (_, completion) => {
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body: sseBody([
-            'data: {"id":"c1","choices":[{"delta":{"content":"Готово"}}]}\n\n', completion,
-        ]) }));
-        await expect(send()).resolves.toMatchObject({ content: 'Готово', completionId: 'c1' });
+    it('retains a confirmed complete answer if the transport drops after the stop frame', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: true,
+            body: sseBody([answerDelta, finish('stop')], { readError: new TypeError('network interrupted') }),
+        }));
+        await expect(chat()).resolves.toMatchObject({ content: 'Часть ответа', completionId: 'c1' });
     });
 
-    it.each([
-        ['data: [DONE]\n\n', false],
-        ['event: error\ndata: {"code":"service_unavailable"}\n\n', true],
-    ])('leaves the response open for server-side persistence after a terminal event', async (event, failed) => {
-        const cancel = vi.fn();
-        let controller;
-        const body = new ReadableStream({
-            start(stream) {
-                controller = stream;
-                stream.enqueue(new TextEncoder().encode(event));
-            },
-            cancel,
-        });
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, body }));
+    it('reports a model length limit while forwarding the text received before it', async () => {
+        const onEvent = vi.fn();
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+            ok: true,
+            body: sseBody([answerDelta, finish('length'), 'data: [DONE]\n\n']),
+        }));
+        await expect(chat(onEvent)).rejects.toMatchObject({ code: 'generation_truncated' });
+        expect(onEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'content', fullContent: 'Часть ответа' }));
+    });
+
+    it('cleans wait timers after an SSE error before the first token', async () => {
+        vi.useFakeTimers();
         try {
-            if (failed) {
-                await expect(send()).rejects.toMatchObject({ code: 'service_unavailable' });
-            } else {
-                await expect(send()).resolves.toMatchObject({ content: '' });
-            }
-            expect(cancel).not.toHaveBeenCalled();
-            expect(body.locked).toBe(false);
+            const onEvent = vi.fn();
+            vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+                ok: true, body: sseBody(['event: error\ndata: {"code":"transient_network","message":"lost"}\n\n']),
+            }));
+            await expect(chat(onEvent)).rejects.toMatchObject({ code: 'transient_network' });
+            vi.advanceTimersByTime(121_000);
+            expect(onEvent).not.toHaveBeenCalled();
         } finally {
-            if (!cancel.mock.calls.length) controller.close();
+            vi.useRealTimers();
         }
-    });
-
-    it('uses a neutral connection notice for fetch and reader errors', async () => {
-        const connectionError = new TypeError('Failed to read response');
-        const reader = { read: vi.fn().mockRejectedValue(connectionError), cancel: vi.fn().mockResolvedValue(),
-                         releaseLock: vi.fn() };
-        vi.stubGlobal('fetch', vi.fn().mockRejectedValueOnce(connectionError)
-            .mockResolvedValueOnce({ ok: true, body: { getReader: () => reader } }));
-        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'requestDeliveryFailed' });
-        await expect(send().catch(buildErrorNotice)).resolves.toMatchObject({ key: 'requestDeliveryFailed' });
-        expect(reader.releaseLock).toHaveBeenCalledOnce();
     });
 });

@@ -203,11 +203,12 @@ export async function fetchModels() {
     }
 }
 
-export async function refreshModels() {
+export async function refreshModels({ signal } = {}) {
     apiLogger.debug('refreshModels called (force refresh)');
     try {
-        const res = await fetchWithLogging(`${API_BASE_URL}/v1/models/refresh`, { method: 'POST' });
+        const res = await fetchWithLogging(`${API_BASE_URL}/v1/models/refresh`, { method: 'POST', signal });
         if (!res.ok) {
+            if (signal) return { models: [], coreModelId: null };
             apiLogger.warn('refreshModels failed, falling back to fetchModels');
             return fetchModels();
         }
@@ -217,6 +218,7 @@ export async function refreshModels() {
             coreModelId: data.core_model_id ?? null,
         };
     } catch (error) {
+        if (signal) return { models: [], coreModelId: null };
         apiLogger.error('Error in refreshModels:', error);
         return fetchModels();
     }
@@ -519,7 +521,6 @@ export async function fetchContributorLeaderboard() {
 // answers are fine, mid-stream silence is the symptom we're worried about.
 export const CHAT_FIRST_TOKEN_TIMEOUT_MS = RESPONSE_TIMEOUT_MS; // 120s hard abort
 export const CHAT_SLOW_WARNING_MS = SLOW_WARNING_MS; // 40s soft notice
-const CHAT_FINISH_REASONS = new Set(['stop', 'length', 'tool_calls', 'content_filter', 'function_call']);
 
 export class ChatTimeoutError extends Error {
     constructor(modelId) {
@@ -546,6 +547,17 @@ export function abortErrorFor({ timeoutFired, error, modelId }) {
     return error;
 }
 
+function chatError(details, fallback) {
+    const error = new Error(details?.message || fallback);
+    error.code = details?.code;
+    error.until = details?.until;
+    error.retryAfterSec = details?.retry_after_sec;
+    error.activeRequests = details?.active_requests;
+    error.limit = details?.limit;
+    error.stage = details?.stage;
+    return error;
+}
+
 export async function sendChatMessage({
     messages,
     modelId,
@@ -563,8 +575,10 @@ export async function sendChatMessage({
         stream,
         messageCount: messages.length,
     });
-    let cleanupWait;
+    let waitTimers;
+    let externalAbortHandler;
     let reader;
+    let timeoutFired = false;
     try {
         const payload = {
             model: modelId,
@@ -583,60 +597,35 @@ export async function sendChatMessage({
         // chunk hasn't appeared in CHAT_FIRST_TOKEN_TIMEOUT_MS. Cleared
         // below the moment we see a content event in the SSE loop.
         const localAborter = new AbortController();
-        const externalAbortHandler = () => localAborter.abort(signal?.reason);
+        externalAbortHandler = () => localAborter.abort(signal?.reason);
         if (signal) {
             if (signal.aborted) localAborter.abort(signal.reason);
             else signal.addEventListener('abort', externalAbortHandler, { once: true });
         }
-        let timeoutFired = false;
         // Two-stage wait: a soft "slow" notice at 40s, then a hard abort at 120s.
-        const waitTimers = createWaitTimers({
+        waitTimers = createWaitTimers({
             onSlowWarning: () => onEvent && onEvent({ type: 'slow_warning' }),
             onTimeout: () => {
                 timeoutFired = true;
                 localAborter.abort();
             },
         });
-        cleanupWait = () => {
-            waitTimers.clear();
-            signal?.removeEventListener('abort', externalAbortHandler);
-        };
-        const requestFailure = (error) => {
-            if (timeoutFired || error?.name === 'AbortError') {
-                return abortErrorFor({ timeoutFired, error, modelId });
-            }
-            if (signal?.aborted) return new ChatAbortedError(modelId);
-            return Object.assign(new Error('Could not receive chat response', { cause: error }), {
-                code: 'transient_network',
-            });
-        };
-
-        let res;
-        try {
-            res = await fetchWithLogging(`${API_BASE_URL}/v1/chat/completions`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Pipeline-Stages': 'true',
-                },
-                body: JSON.stringify(payload),
-                signal: localAborter.signal,
-            });
-        } catch (err) {
-            throw requestFailure(err);
-        }
+        const res = await fetchWithLogging(`${API_BASE_URL}/v1/chat/completions`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Pipeline-Stages': 'true',
+            },
+            body: JSON.stringify(payload),
+            signal: localAborter.signal,
+        });
 
         if (!res.ok) {
-            const errorData = await res.text().catch(() => '');
+            const errorData = await res.text();
             let parsed = null;
             try { parsed = JSON.parse(errorData); } catch { /* ignore */ }
             apiLogger.error(`sendChatMessage failed with HTTP ${res.status}`, { rawError: errorData });
-            const err = new Error(parsed?.error?.message || errorData || 'Failed to send message');
-            err.code = parsed?.error?.code;
-            err.until = parsed?.error?.until;
-            err.retryAfterSec = parsed?.error?.retry_after_sec;
-            err.activeRequests = parsed?.error?.active_requests;
-            err.limit = parsed?.error?.limit;
+            const err = chatError(parsed?.error, errorData || 'Failed to send message');
             err.httpStatus = res.status;
             throw err;
         }
@@ -667,7 +656,7 @@ export async function sendChatMessage({
         // Handle Streaming Response
         apiLogger.debug('sendChatMessage (stream) processing started');
         if (!res.body) {
-            throw Object.assign(new Error('Streaming response body is missing'), { code: 'stream_interrupted' });
+            throw new Error('Streaming response body is missing');
         }
 
         reader = res.body.getReader();
@@ -679,7 +668,7 @@ export async function sendChatMessage({
         let participantReceipt;
         let rawBuffer = '';
         let streamFinished = false;
-        let hasFinalChoice = false;
+        let finishReason = null;
 
         const handleParsedEvent = (eventBlock) => {
             const parsedEvent = parseSseEventBlock(eventBlock);
@@ -739,20 +728,9 @@ export async function sendChatMessage({
                 return false;
             }
 
-            const choice = data?.choices?.[0];
-            const namedError = parsedEvent.eventType === 'error';
-            if (namedError || data?.error || choice?.finish_reason === 'error') {
-                const error = data?.error ?? (namedError ? data : null);
-                throw Object.assign(new Error(error?.message || 'Chat stream returned an error'), {
-                    code: error?.code,
-                    until: error?.until,
-                    retryAfterSec: error?.retry_after_sec,
-                    retryId: error?.retry_id,
-                    retryable: error?.retryable,
-                    stage: error?.stage,
-                });
+            if (parsedEvent.eventType === 'error' || data?.error) {
+                throw chatError(data?.error || data, 'The server stopped the answer');
             }
-            if (CHAT_FINISH_REASONS.has(choice?.finish_reason)) hasFinalChoice = true;
 
             const parsedModelId = typeof data?.model === 'string' && data.model.trim()
                 ? data.model.trim()
@@ -764,6 +742,8 @@ export async function sendChatMessage({
                 }
             }
 
+            const choice = data.choices?.[0];
+            if (choice?.finish_reason) finishReason = choice.finish_reason;
             const textChunk = choice?.delta?.content;
             if (typeof textChunk === 'string' && textChunk.length > 0) {
                 fullContent += textChunk;
@@ -785,12 +765,14 @@ export async function sendChatMessage({
             return false;
         };
 
+        let readError = null;
         while (true) {
             let readResult;
             try {
                 readResult = await reader.read();
             } catch (err) {
-                throw requestFailure(err);
+                readError = err;
+                break;
             }
             const { done, value } = readResult;
             rawBuffer += decoder.decode(value || new Uint8Array(), { stream: !done });
@@ -811,16 +793,31 @@ export async function sendChatMessage({
 
             if (done) {
                 const trailingEvent = rawBuffer.trim();
-                streamFinished = !!trailingEvent && handleParsedEvent(trailingEvent);
+                if (trailingEvent) {
+                    streamFinished = handleParsedEvent(trailingEvent);
+                }
+                apiLogger.debug('sendChatMessage (stream) reached EOF', {
+                    chunkCount,
+                    totalLength: fullContent.length,
+                });
                 break;
             }
         }
 
-        // Some chat providers close after a final choice instead of sending [DONE].
-        if (!streamFinished && !hasFinalChoice) {
-            throw Object.assign(new Error('Chat stream ended without a completion marker'), { code: 'stream_interrupted' });
+        // A model's explicit stop confirms the answer even if the connection
+        // drops before the optional trailing metadata and [DONE] arrive.
+        if (finishReason === 'length') {
+            throw chatError({ code: 'generation_truncated' }, 'The answer reached its length limit');
         }
-        apiLogger.debug('sendChatMessage (stream) completed', { chunkCount, totalLength: fullContent.length });
+        if ((!streamFinished && finishReason !== 'stop') || finishReason === 'error') {
+            if (readError?.name === 'AbortError') throw readError;
+            const error = chatError({ code: 'stream_interrupted' }, 'The answer stream ended before completion');
+            if (readError) error.cause = readError;
+            throw error;
+        }
+        if (!fullContent.trim()) {
+            throw chatError({ code: 'stand_empty_answer' }, 'The server returned no answer text');
+        }
 
         return {
             content: fullContent,
@@ -829,11 +826,15 @@ export async function sendChatMessage({
             ...(participantReceipt ? { participantReceipt } : {}),
         };
     } catch (error) {
-        apiLogger.error('Error in sendChatMessage:', error);
-        throw error;
+        // A structured error can arrive before the stream closes. Do not
+        // leave the response open after giving up on its remaining events.
+        if (reader) void reader.cancel().catch(() => {});
+        const classified = abortErrorFor({ timeoutFired, error, modelId });
+        apiLogger.error('Error in sendChatMessage:', classified);
+        throw classified;
     } finally {
-        cleanupWait?.();
-        // The backend can still be saving the turn after a terminal SSE event.
+        waitTimers?.clear();
+        if (externalAbortHandler) signal?.removeEventListener('abort', externalAbortHandler);
         reader?.releaseLock();
     }
 }

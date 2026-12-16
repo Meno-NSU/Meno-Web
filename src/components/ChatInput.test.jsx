@@ -18,3 +18,32 @@ describe('ChatInput footer', () => {
         expect(container.querySelector('.input-history-notice')).toBeNull();
     });
 });
+
+describe('ChatInput focus', () => {
+    it('waits for the user to focus the field on mobile', () => {
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        try {
+            const { getByRole } = render(<ChatInput />);
+            const textarea = getByRole('textbox');
+            expect(document.activeElement).not.toBe(textarea);
+            textarea.focus();
+            expect(document.activeElement).toBe(textarea);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('preserves another control’s focus while the model list loads', () => {
+        const form = (modelsAvailable) => (
+            <>
+                <button type="button">Settings</button>
+                <ChatInput modelsAvailable={modelsAvailable} />
+            </>
+        );
+        const { getByRole, rerender } = render(form(false));
+        const settings = getByRole('button', { name: 'Settings' });
+        settings.focus();
+        rerender(form(true));
+        expect(document.activeElement).toBe(settings);
+    });
+});

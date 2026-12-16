@@ -9,16 +9,36 @@ export function buildStopNotice() {
   return { kind: 'stopped', key: 'stopped' };
 }
 
-// Map a failed-request error to an error descriptor. Known codes keep their
-// tailored keys; everything else falls back to the friendly botUnavailable stub.
 export function buildErrorNotice(error, { load } = {}) {
   const code = error?.code;
 
-  if (code === 'chat_timeout') {
+  if (code === 'chat_timeout' || code === 'overloaded') {
     if (load && load.showLoad) {
       return { kind: 'error', key: 'overloadWithLoad', params: { n: load.count } };
     }
-    return { kind: 'error', key: 'overloadBusy' };
+    return { kind: 'error', key: code === 'overloaded' ? 'serviceOverloaded' : 'overloadBusy' };
+  }
+
+  if (code === 'transient_timeout' || code === 'graph_search_timeout' || error?.httpStatus === 504) {
+    return { kind: 'error', key: 'responseTimedOut' };
+  }
+
+  const status = error?.httpStatus;
+  if ((status >= 500 && status < 600) ||
+      ['service_unavailable', 'transient_upstream_5xx'].includes(code)) {
+    return { kind: 'error', key: 'standUnavailable' };
+  }
+
+  if (code === 'transient_network') {
+    return { kind: 'error', key: 'requestDeliveryFailed' };
+  }
+
+  if (code === 'stream_interrupted') {
+    return { kind: 'error', key: 'streamInterrupted' };
+  }
+
+  if (code === 'generation_truncated') {
+    return { kind: 'error', key: 'answerTruncated' };
   }
 
   if (code === 'model_rate_limited') {
@@ -35,20 +55,6 @@ export function buildErrorNotice(error, { load } = {}) {
 
   if (code === 'core_model_unavailable') {
     return { kind: 'error', key: 'coreModelUnavailable' };
-  }
-
-  const status = error?.httpStatus;
-  if ((status >= 500 && status < 600) ||
-      ['service_unavailable', 'transient_upstream_5xx'].includes(code)) {
-    return { kind: 'error', key: 'standUnavailable' };
-  }
-
-  if (code === 'transient_network') {
-    return { kind: 'error', key: 'requestDeliveryFailed' };
-  }
-
-  if (code === 'stream_interrupted') {
-    return { kind: 'error', key: 'streamInterrupted' };
   }
 
   return { kind: 'error', key: 'botUnavailable' };

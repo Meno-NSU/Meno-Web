@@ -35,10 +35,10 @@ function setup(props = {}) {
 afterEach(() => setLanguage('ru'));
 
 describe('VersionPicker', () => {
-    it('shows the version and the model in the trigger', () => {
+    it('shows the product name for the default model in the trigger', () => {
         const { container } = setup({ selectedModel: 'gemma-4-12B-it@menon-1.1' });
-        expect(container.querySelector('.version-trigger-version').textContent).toBe('Менон 1.1');
-        expect(container.querySelector('.version-trigger-model').textContent).toBe('Gemma 4 12B');
+        expect(container.querySelector('.version-trigger-version').textContent).toBe('Менон 2 Fast');
+        expect(container.querySelector('.version-trigger-model')).toBeNull();
     });
 
     it('opens on the list of versions and calls onOpen', () => {
@@ -48,13 +48,13 @@ describe('VersionPicker', () => {
         expect(screen.getByText('Версия')).toBeTruthy();
         const rows = document.querySelectorAll('.version-row');
         expect(rows).toHaveLength(2);
-        expect(rows[0].textContent).toBe('Менон 1.1');
-        expect(rows[1].textContent).toContain('Менон 1.0');
+        expect(rows[0].textContent).toBe('Менон 2 Fast');
+        expect(rows[1].textContent).toContain('Менон 1 Fast');
         expect(rows[1].textContent).toContain('meno-lite');
         expect(document.querySelector('.model-item-name')).toBeNull();
     });
 
-    it('lists RAGU first and marks Менон 1.0 as legacy', () => {
+    it('lists RAGU first and marks Менон 1 Fast as legacy', () => {
         const RAGU = [
             entry('meno-lite@ragu', 'ragu', 'RAGU v3k', 'meno-lite', 'meno-lite', { provider: 'external' }),
             entry('gemma-4-12B-it@ragu', 'ragu', 'RAGU v3k', 'gemma-4-12B-it', 'Gemma 4 12B', { provider: 'external' }),
@@ -62,20 +62,21 @@ describe('VersionPicker', () => {
         const { open } = setup({ models: [...V10, ...V11, ...RAGU], selectedModel: 'gemma-4-12B-it@ragu' });
         open();
         const names = [...document.querySelectorAll('.version-row-name')].map((n) => n.textContent);
-        expect(names).toEqual(['RAGU v3k', 'Менон 1.1', 'Менон 1.0 Legacy']);
+        expect(names).toEqual(['Менон 6.3 RAGU', 'Менон 2 Fast', 'Менон 1 Fast Устаревший']);
+        expect(document.querySelector('.version-row.active').textContent).toBe('Менон 6.3 RAGU');
         const tags = document.querySelectorAll('.version-row-tag');
         expect(tags).toHaveLength(1);
-        expect(tags[0].closest('.version-row').textContent).toContain('Менон 1.0');
+        expect(tags[0].closest('.version-row').textContent).toContain('Менон 1 Fast');
     });
 
     it('goes to the models of a version and back', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         expect(menu().getByText('Модель')).toBeTruthy();
         expect(menu().getByText('meno-lite')).toBeTruthy();
         expect(menu().getByText('Gemma 4 12B')).toBeTruthy();
-        expect(document.querySelector('.version-back').textContent).toBe('Менон 1.1');
+        expect(document.querySelector('.version-back').textContent).toBe('Менон 2 Fast');
         fireEvent.click(document.querySelector('.version-back'));
         expect(document.querySelectorAll('.version-row')).toHaveLength(2);
     });
@@ -83,7 +84,7 @@ describe('VersionPicker', () => {
     it('selects a model and closes the menu', () => {
         const { open, onSelect, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         fireEvent.click(menu().getByText('Gemma 4 12B'));
         expect(onSelect).toHaveBeenCalledWith('gemma-4-12B-it@menon-1.1');
         expect(document.querySelector('.model-dropdown-menu')).toBeNull();
@@ -105,7 +106,7 @@ describe('VersionPicker', () => {
         ];
         const { open, onSelect, onRequireAuth } = setup({ models: [...PROD, ...ragu] });
         open();
-        const row = screen.getByText('RAGU').closest('button');
+        const row = screen.getByText('Менон 6.3 RAGU').closest('button');
         expect(row.disabled).toBe(true);
         expect(row.textContent).toContain('недоступна');
         fireEvent.click(row);
@@ -125,7 +126,7 @@ describe('VersionPicker', () => {
     it('resets to the list of versions after Escape', () => {
         const { open } = setup();
         open();
-        fireEvent.click(screen.getByText('Менон 1.1'));
+        fireEvent.click(screen.getByText('Менон 2 Fast'));
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(document.querySelector('.model-dropdown-menu')).toBeNull();
         open();
@@ -135,15 +136,18 @@ describe('VersionPicker', () => {
     it('names the built-in versions in English and keeps stand names', () => {
         setLanguage('en');
         const cag = { id: 'lite@cag', provider: 'external', stand_id: 'cag', stand_name: 'CAG', llm_id: 'lite', llm_name: 'lite' };
-        const { open, menu } = setup({ models: [...PROD, cag] });
+        const ragu = entry('gemma-4-12B-it@ragu', 'ragu', 'RAGU v3k', 'gemma-4-12B-it', 'Gemma 4 12B', { provider: 'external' });
+        const { open, menu } = setup({ models: [...PROD, cag, ragu] });
         open();
         expect(menu().getByText('Version')).toBeTruthy();
-        expect(menu().getByText('Meno 1.0')).toBeTruthy();
-        expect(menu().getByText('Meno 1.1')).toBeTruthy();
+        expect(menu().getByText('Meno 1 Fast')).toBeTruthy();
+        expect(menu().getByText('Meno 2 Fast')).toBeTruthy();
+        expect(menu().getByText('Meno 6.3 RAGU')).toBeTruthy();
+        expect(menu().getByText('Legacy')).toBeTruthy();
         expect(menu().getByText('CAG')).toBeTruthy();
     });
 
-    it('keeps OpenRouter models inside Менон 1.0', () => {
+    it('keeps OpenRouter models inside Менон 1 Fast', () => {
         const models = [
             { id: 'local', provider: 'vllm', display_name: 'Local' },
             { id: 'or/demo', provider: 'openrouter', featured: true, display_name: 'OR Demo' },
@@ -151,7 +155,7 @@ describe('VersionPicker', () => {
         ];
         const { open, menu } = setup({ models, selectedModel: 'local' });
         open();
-        fireEvent.click(menu().getByText('Менон 1.0'));
+        fireEvent.click(menu().getByText('Менон 1 Fast'));
         expect(menu().getByText('Другие модели')).toBeTruthy();
         expect(menu().getByText('OR Demo')).toBeTruthy();
         expect(menu().getByText('All free models (1)')).toBeTruthy();
@@ -160,7 +164,7 @@ describe('VersionPicker', () => {
     it('returns to the versions when the open version disappears', () => {
         const { open, rerender, onSelect, onRequireAuth, onOpen } = setup();
         open();
-        fireEvent.click(screen.getByText('Менон 1.1'));
+        fireEvent.click(screen.getByText('Менон 2 Fast'));
         rerender(<VersionPicker models={V10} selectedModel="meno-lite" onSelect={onSelect} onRequireAuth={onRequireAuth} onOpen={onOpen} />);
         expect(document.querySelectorAll('.version-row')).toHaveLength(1);
         expect(document.querySelector('.version-back')).toBeNull();
@@ -179,7 +183,7 @@ describe('VersionPicker', () => {
     it('focuses the same model in the version being opened', () => {
         const { open, menu } = setup({ selectedModel: 'gemma-4-12B-it' });
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         expect(document.activeElement).toBe(menu().getByText('Gemma 4 12B').closest('button'));
     });
 
@@ -192,7 +196,7 @@ describe('VersionPicker', () => {
         ];
         const { open, menu } = setup({ models: [...PROD, ...ragu] });
         open();
-        fireEvent.click(menu().getByText('RAGU'));
+        fireEvent.click(menu().getByText('Менон 6.3 RAGU'));
         const b = menu().getByText('b').closest('button');
         const c = menu().getByText('c').closest('button');
         expect(b.querySelector('.model-item-state').textContent).toBe('недоступна');
@@ -214,7 +218,7 @@ describe('VersionPicker', () => {
         const { open, rerender, onSelect, onRequireAuth, onOpen } = setup();
         const props = { selectedModel: 'meno-lite', onSelect, onRequireAuth, onOpen };
         open();
-        fireEvent.click(screen.getByText('Менон 1.1'));
+        fireEvent.click(screen.getByText('Менон 2 Fast'));
         rerender(<VersionPicker models={V10} {...props} />);
         rerender(<VersionPicker models={PROD} {...props} />);
         expect(document.querySelector('.version-back')).toBeNull();
@@ -228,7 +232,7 @@ describe('VersionPicker keyboard focus', () => {
     it('moves focus to the back control when no model of the version takes it', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.0')); // the current version: no same-model rule
+        fireEvent.click(menu().getByText('Менон 1 Fast')); // the current version: no same-model rule
         expect(document.activeElement).toBe(document.querySelector('.version-back'));
     });
 
@@ -236,22 +240,22 @@ describe('VersionPicker keyboard focus', () => {
         const ragu = [entry('x@ragu', 'ragu', 'RAGU', 'x', 'x'), entry('y@ragu', 'ragu', 'RAGU', 'y', 'y')];
         const { open, menu } = setup({ models: [...PROD, ...ragu] });
         open();
-        fireEvent.click(menu().getByText('RAGU'));
+        fireEvent.click(menu().getByText('Менон 6.3 RAGU'));
         expect(document.activeElement).toBe(document.querySelector('.version-back'));
     });
 
     it('puts focus back on the row of the version just left', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         fireEvent.click(document.querySelector('.version-back'));
-        expect(document.activeElement).toBe(menu().getByText('Менон 1.1').closest('button'));
+        expect(document.activeElement).toBe(menu().getByText('Менон 2 Fast').closest('button'));
     });
 
     it('returns focus to the trigger on Escape', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         fireEvent.keyDown(document, { key: 'Escape' });
         expect(document.activeElement).toBe(trigger());
     });
@@ -259,7 +263,7 @@ describe('VersionPicker keyboard focus', () => {
     it('returns focus to the trigger after choosing a model', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
         fireEvent.click(menu().getByText('Gemma 4 12B'));
         expect(document.activeElement).toBe(trigger());
     });
@@ -295,9 +299,9 @@ describe('VersionPicker keyboard focus', () => {
 });
 
 describe('VersionPicker accessible names', () => {
-    it('names the trigger by the version and model, and says whether the menu is open', () => {
+    it('uses the branded accessible name and says whether the menu is open', () => {
         const { open } = setup({ selectedModel: 'gemma-4-12B-it@menon-1.1' });
-        const button = screen.getByRole('button', { name: 'Менон 1.1 · Gemma 4 12B' });
+        const button = screen.getByRole('button', { name: 'Менон 2 Fast' });
         expect(button.getAttribute('aria-haspopup')).toBe('true');
         expect(button.getAttribute('aria-expanded')).toBe('false');
         const hint = document.getElementById(button.getAttribute('aria-describedby'));
@@ -309,8 +313,8 @@ describe('VersionPicker accessible names', () => {
     it('names the back control by the version it shows', () => {
         const { open, menu } = setup();
         open();
-        fireEvent.click(menu().getByText('Менон 1.1'));
-        const back = screen.getByRole('button', { name: 'Менон 1.1' });
+        fireEvent.click(menu().getByText('Менон 2 Fast'));
+        const back = screen.getByRole('button', { name: 'Менон 2 Fast' });
         expect(back.className).toContain('version-back');
         expect(back.title).toBe('Назад к версиям');
     });

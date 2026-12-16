@@ -12,8 +12,7 @@ import { useOneShotSend } from './useOneShotSend.js';
 import { formatNotice } from '../services/chatNotice.js';
 import { buildArenaHistories, arenaTurnIndex } from '../services/arenaHistory.js';
 import { groupSourcesByTitle, formatSourceUrl } from '../services/sourceGrouping.js';
-import { describeEntry, versionName } from '../services/versions.js';
-import { describeArenaParticipant } from '../services/arenaParticipants.js';
+import { describeEntry, versionModelLabel } from '../services/versions.js';
 import './ChatArea.css';
 import { ReasoningBlock, LoadingPhrase } from './ReasoningBlock.jsx';
 import { extractReasoning, hasReasoningBlock, endedAfterMs } from './reasoning.js';
@@ -114,17 +113,13 @@ function ThinkBlock({ content, thinkTime, streaming }) {
 // ── Main ChatArea ────────────────────────────────────────────────────────────
 export default function ChatArea({ messages: rawMessages, isGenerating, onSendMessage, onRetry, onStop, kbs, selectedKb, onKbChange, modelsAvailable, models, chatId, setChats, voteIsPending, isLoadingConversation }) {
     const { t } = useTranslation();
-    const messagesEndRef = useRef(null);
+    const messageListRef = useRef(null);
 
     // A chat restored from a server conversation summary (see chatFromSummary /
     // App.jsx) carries `messages: null` until its content is fetched. Treat that
     // the same as "no messages yet" instead of crashing — the empty-chat view is
     // exactly right for it, and the real content replaces it once the fetch lands.
     const messages = rawMessages || [];
-
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    };
 
     // Snap to the bottom ONLY when a new message appears (user submit or
     // assistant placeholder added). Don't follow streaming token-by-token —
@@ -134,7 +129,10 @@ export default function ChatArea({ messages: rawMessages, isGenerating, onSendMe
     // grows by an entry; in-place content updates during streaming leave
     // length untouched and so the scroll position stays where the user put it.
     useEffect(() => {
-        scrollToBottom();
+        // Scroll the list only. Scrolling its child into view can also pan the
+        // page on mobile while the keyboard is opening or closing.
+        const list = messageListRef.current;
+        if (list) list.scrollTop = list.scrollHeight;
     }, [messages.length]);
 
     const isEmpty = messages.length === 0;
@@ -145,7 +143,7 @@ export default function ChatArea({ messages: rawMessages, isGenerating, onSendMe
                 // Keyed by chat: switching chats remounts the list, which
                 // plays the chatViewIn entrance — a soft fade instead of an
                 // instant content swap.
-                <div className="chat-messages" key={chatId}>
+                <div className="chat-messages" key={chatId} ref={messageListRef}>
                     {messages.map((msg, index) => {
                         if (msg.isArena) {
                             // Find the user question that preceded this arena response
@@ -168,7 +166,6 @@ export default function ChatArea({ messages: rawMessages, isGenerating, onSendMe
                         return <MessageBubble key={index} message={msg} chatId={chatId} setChats={setChats} onRetry={onRetry} isLast={index === messages.length - 1} models={models} />;
                     })}
 
-                    <div ref={messagesEndRef} />
                 </div>
             )}
 
@@ -429,8 +426,8 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
 }
 
 // ── Arena Message bubble ─────────────────────────────────────────────────────
-// «version · model» for a model id, as the picker names it; also for ids no longer listed.
-function modelLabel(modelId, models, t, arenaSide) {
+// Use the same names as the picker, including for restored model ids.
+function modelLabel(modelId, models, t, options) {
     if (!modelId) return '—';
     const entry = (models || []).find((m) => m.id === modelId) ?? {
         id: modelId,
@@ -438,20 +435,7 @@ function modelLabel(modelId, models, t, arenaSide) {
         // than menon-1.1 is a stand, as in the backend's participant rule.
         provider: modelId.includes('@') && !modelId.endsWith('@menon-1.1') ? 'external' : undefined,
     };
-    const d = describeEntry(entry);
-    if (arenaSide) {
-        const prefix = `${d.standId}@`;
-        const standVersion = arenaSide.kb?.startsWith(prefix) ? arenaSide.kb.slice(prefix.length) : entry.stand_version;
-        const participant = describeArenaParticipant({
-            model: d.llmId,
-            stand_id: d.standId,
-            stand_name: d.standName,
-            stand_version: standVersion,
-            llm_name: d.llmName,
-        }, t);
-        return [participant.label, participant.model].filter(Boolean).join(' · ');
-    }
-    return `${versionName({ standId: d.standId, standName: d.standName }, t)} · ${d.llmName}`;
+    return versionModelLabel(describeEntry(entry), t, options);
 }
 
 // The vote buttons' own labels name the choice in «Голос учтён: «…».».
@@ -582,6 +566,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
 
     const segmentsA = parseThinkBlocks(arenaData.a.content || '', arenaData.a.thinkTime, arenaData.a.isStreaming);
     const segmentsB = parseThinkBlocks(arenaData.b.content || '', arenaData.b.thinkTime, arenaData.b.isStreaming);
+    const revealNames = arenaData.voted || arenaData.namesRevealed;
 
     // Apply primary colors to the voted column if a/b — only after vote is
     // finalised (voted===true) so a failed POST doesn't leave phantom highlighting.
@@ -601,7 +586,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                 <div className="arena-scroll" ref={scrollRef}>
                 <div className="arena-column a" style={{ flex: 1, backgroundColor: bgA, border: borderA, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
                     <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `A: ${modelLabel(arenaData.a.model, models, t, arenaData.a)}` : 'Model A'}</span>
+                        <span>{revealNames ? `A: ${modelLabel(arenaData.a.model, models, t, { showModel: true })}` : 'Model A'}</span>
                         {arenaData.voted && arenaData.winner === 'a' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>
@@ -629,7 +614,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
 
                 <div className="arena-column b" style={{ flex: 1, backgroundColor: bgB, border: borderB, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
                     <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{(arenaData.voted || arenaData.namesRevealed) ? `B: ${modelLabel(arenaData.b.model, models, t, arenaData.b)}` : 'Model B'}</span>
+                        <span>{revealNames ? `B: ${modelLabel(arenaData.b.model, models, t, { showModel: true })}` : 'Model B'}</span>
                         {arenaData.voted && arenaData.winner === 'b' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>

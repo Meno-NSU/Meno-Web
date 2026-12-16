@@ -4,7 +4,7 @@
 // survey, an arena vote. Each: the failed send, the send in flight, the confirmed send.
 // Works on the code before and after the change: where there is no «Повторить», the control
 // itself is pressed again. Writes <prefix>-<mode>[-dark].json with what each step showed and
-// everything the mock received (to count duplicate sends).
+// the order and outcome of mock writes (to count duplicate sends).
 import { launch, connect, mobile, desktop, ask, sleep } from '../webui-2026-11-15/tools/cdp.mjs';
 import { mkdirSync, writeFileSync } from 'fs';
 
@@ -70,9 +70,12 @@ try {
   const centre = (expr) => c.evaluate(`(() => { const e = ${expr}; if (!e) return false;
     const m = document.querySelector('.chat-messages'); if (!m) return false; m.style.scrollBehavior = 'auto';
     m.scrollTop += e.getBoundingClientRect().bottom - innerHeight * ${mode === 'mobile' ? 0.62 : 0.68}; return true; })()`);
-  const typeInto = (expr, text) => c.evaluate(`(() => { const ta = ${expr}; if (!ta) return false;
-    const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-    set.call(ta, ${JSON.stringify(text)}); ta.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  const typeInto = async (expr, text) => {
+    const ready = await c.evaluate(`(() => { const ta = ${expr}; if (!ta) return false;
+      ta.focus(); ta.select(); return true; })()`);
+    if (!ready) throw new Error('Missing feedback input');
+    await c.send('Input.insertText', { text });
+  };
   // Two shots per state: the whole screen into full/, and the band around the control (the
   // part of the answer above it and what is under it) for the report. `modal`: the band is the
   // survey card, nothing scrolls.
@@ -212,7 +215,16 @@ try {
   await snap('12', 'arena-sent', ARENA_BOTTOM);
   await step('arenaSent', ARENA);
 
-  report.mockLog = await (await fetch(`${MOCK}/mock/log`)).json();
+  // Keep enough to spot retries and duplicates without copying response
+  // bodies, comments, session identifiers or arbitrary strings to disk.
+  const routes = ['/v1/feedback', '/v1/feedback/clear', '/v1/feedback/survey', '/v1/arena/vote'];
+  const log = await (await fetch(`${MOCK}/mock/log`)).json();
+  if (!Array.isArray(log) || log.length > 100) throw new Error('Unexpected mock log');
+  report.mockLog = log.map(entry => {
+    const path = routes.find(route => route === entry?.path);
+    if (!path || typeof entry.fail !== 'boolean') throw new Error('Unexpected mock event');
+    return { path, fail: entry.fail === true, hasComment: Boolean(entry.body?.comment) };
+  });
 } finally {
   await mock({ fail: false, delayMs: 0 }).catch(() => {});
   writeFileSync(`${out}/${tag}.json`, JSON.stringify(report, null, 1));

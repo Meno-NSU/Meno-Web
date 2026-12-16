@@ -36,7 +36,16 @@ app.get('/v1/auth/me', (_q, r) => r.status(401).json({ detail: 'Not authenticate
 app.post('/v1/guest/session', (_q, r) => r.json({ guest_token: 'mock-guest' }));
 const feedbackState = { fail: false, delayMs: 0 };
 const feedbackLog = [];
-app.post('/mock/state', (q, r) => { Object.assign(feedbackState, q.body || {}); r.json(feedbackState); });
+const MAX_DELAY_MS = 10_000;
+app.post('/mock/state', (q, r) => {
+  const { fail = feedbackState.fail, delayMs = feedbackState.delayMs } = q.body ?? {};
+  if (typeof fail !== 'boolean' || !Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) {
+    return r.status(400).json({ detail: 'Expected boolean fail and delayMs from 0 to 10000' });
+  }
+  feedbackState.fail = fail;
+  feedbackState.delayMs = delayMs;
+  r.json(feedbackState);
+});
 app.get('/mock/log', (_q, r) => r.json(feedbackLog));
 app.delete('/mock/log', (_q, r) => { feedbackLog.length = 0; r.json({ status: 'ok' }); });
 const feedbackWrite = (extra = {}) => async (q, r) => {

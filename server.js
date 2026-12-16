@@ -1,5 +1,6 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
+import { readFileSync, watchFile } from 'node:fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 
@@ -34,15 +35,31 @@ app.use(
     }),
 );
 
-// ── Static files ─────────────────────────────────────────────
-app.use(express.static(join(__dirname, 'dist')));
+// Read the small SPA shell once, independently of request volume. Watch the
+// path (not the inode) because deployments can replace the entire directory.
+const dist = join(__dirname, 'dist');
+const indexPath = join(dist, 'index.html');
+let shell;
+function refreshShell() {
+    try {
+        const html = readFileSync(indexPath, 'utf8');
+        if (html.trim()) shell = html;
+    } catch (error) {
+        // Keep the last working shell during a non-atomic rebuild.
+        console.warn('Cannot refresh the SPA shell:', error.code);
+    }
+}
+watchFile(indexPath, { persistent: false, interval: 500 }, refreshShell);
+refreshShell();
 
-// ── SPA fallback ─────────────────────────────────────────────
-// Any route that didn't match static files or /v1/* returns index.html
-// so that client-side routing works correctly.
-app.get('{*path}', (_req, res) => {
-    res.sendFile(join(__dirname, 'dist', 'index.html'));
-});
+function serveShell(_req, res) {
+    if (!shell) return res.sendStatus(503);
+    res.set('Cache-Control', 'public, max-age=0').type('html').send(shell);
+}
+
+app.get(['/', '/index.html'], serveShell);
+app.use(express.static(dist, { index: false }));
+app.get('{*path}', serveShell);
 
 // ── Start ────────────────────────────────────────────────────
 const HOST = process.env.HOST || '127.0.0.1';

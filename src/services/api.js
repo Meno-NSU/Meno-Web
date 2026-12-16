@@ -427,6 +427,20 @@ export async function getLegalDocuments() {
 
 // --- Feedback (S2) ---
 
+export async function saveSourceMarks(sessionId, completionId, indices) {
+    const res = await fetchWithLogging(`${API_BASE_URL}/v1/feedback/sources`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId, completion_id: completionId, indices }),
+        signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) throw await buildError(res, 'Failed to save source feedback');
+    const saved = await res.json();
+    if (!Array.isArray(saved.indices) || saved.indices.length !== indices.length ||
+        indices.some((index, n) => saved.indices[n] !== index)) throw new Error('Source feedback not confirmed');
+    return saved.indices;
+}
+
 // `signal` lets services/feedbackSync.js give up on a hung save and abort what is queued on sign-out or deletion.
 export async function submitFeedback({ completionId, sessionId, value, comment = null, signal }) {
     const res = await fetchWithLogging(`${API_BASE_URL}/v1/feedback`, {

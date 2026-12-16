@@ -43,6 +43,8 @@ export function messagesFromTurns(turns) {
                 // this client has always called completionId.
                 completionId: turn.request_id ?? null,
                 sources: turn.sources || [],
+                irrelevantSourceIndices: turn.irrelevant_source_indices || [],
+                interrupted: Boolean(turn.interrupted),
                 // The backend calls it `rating`; MessageFeedback reads `value`. Renaming here
                 // means the restored control initialises itself with no wiring at all — it
                 // already reads `message.feedback`.

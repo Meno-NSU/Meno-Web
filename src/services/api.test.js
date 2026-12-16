@@ -1,11 +1,26 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-import { ensureGuestSession, fetchConversation, fetchConversations, fetchModels, getGuestToken, recordArenaTurn, sendChatMessage, setAuthToken, setGuestToken } from './api.js';
+import { ensureGuestSession, fetchConversation, fetchConversations, fetchModels, getGuestToken, recordArenaTurn, saveSourceMarks, sendChatMessage, setAuthToken, setGuestToken } from './api.js';
 
 beforeEach(() => {
     localStorage.clear();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+});
+
+describe('saveSourceMarks', () => {
+    it('sends only the answer reference and indices, checking the server confirmation', async () => {
+        setGuestToken('guest');
+        const request = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ indices: [2] }) });
+        vi.stubGlobal('fetch', request);
+        await expect(saveSourceMarks('chat', 'run', [2])).resolves.toEqual([2]);
+        const [path, options] = request.mock.calls[0];
+        expect(path).toBe('/v1/feedback/sources');
+        expect(options.method).toBe('PUT');
+        expect(options.headers['X-Guest-Token']).toBe('guest');
+        expect(JSON.parse(options.body)).toEqual({ session_id: 'chat', completion_id: 'run', indices: [2] });
+        await expect(saveSourceMarks('chat', 'run', [])).rejects.toThrow(/not confirmed/);
+    });
 });
 
 describe('guest token storage', () => {

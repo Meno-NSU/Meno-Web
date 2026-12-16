@@ -97,6 +97,15 @@ export const ArrowCircleRight = glyph('ArrowCircleRight', <>{ring}<g transform="
 export const ChevronDown = glyph('ChevronDown', <g transform="rotate(90 12 12)">{chevron}</g>);
 export const ChevronRight = glyph('ChevronRight', chevron);
 export const Check = glyph('Check', tick);
+export const MoreHorizontal = glyph('MoreHorizontal', <g fill="currentColor" stroke="none">
+    <circle cx="5" cy="12" r="1.65" /><circle cx="12" cy="12" r="1.65" /><circle cx="19" cy="12" r="1.65" />
+</g>);
+export const Globe = glyph('Globe', <>{ring}<ellipse cx="12" cy="12" rx="4.1" ry="9.5" /><path d="M3 12h18" /></>);
+export const FileText = glyph('FileText', <>
+    <path d="M13 2.5H7A2.5 2.5 0 0 0 4.5 5v14A2.5 2.5 0 0 0 7 21.5h10a2.5 2.5 0 0 0 2.5-2.5V9L13 2.5ZM13 3v4a2 2 0 0 0 2 2h4M8 13h8m-8 4h5" />
+</>);
+export const MinusCircle = glyph('MinusCircle', <>{ring}<path d="M8 12h8" /></>);
+export const Undo = glyph('Undo', <path d="M9 4.5 3.5 10 9 15.5M4 10h10a6 6 0 0 1 6 6v3" />);
 export const CheckCircle = glyph('CheckCircle', <>{ring}<path d="m7.5 12 3 3 6-6" /></>);
 export const X = glyph('X', <path d="m5 5 14 14M19 5 5 19" />);
 export const Circle = glyph('Circle', <circle cx="12" cy="12" r="9" stroke="none" fill="currentColor" />);

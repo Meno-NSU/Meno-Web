@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Expandable from './Expandable.jsx';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { AlertCircle, ChevronRight, Copy, Check, ChevronDown, Brain, ExternalLink, Trophy, ArrowCircleLeft, ArrowCircleRight, Handshake, ThumbsDown, Stop, Loader, RotateCw, Wrench } from './icons.jsx';
+import { AlertCircle, ChevronRight, Copy, Check, ChevronDown, Brain, Trophy, ArrowCircleLeft, ArrowCircleRight, Handshake, ThumbsDown, Stop, Loader, RotateCw, Wrench } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import ChatInput from './ChatInput.jsx';
 import MessageFeedback from './MessageFeedback.jsx';
@@ -12,7 +12,7 @@ import { submitArenaVote } from '../services/api.js';
 import { useOneShotSend } from './useOneShotSend.js';
 import { formatNotice } from '../services/chatNotice.js';
 import { buildArenaHistories, arenaTurnIndex } from '../services/arenaHistory.js';
-import { groupSourcesByTitle, formatSourceUrl } from '../services/sourceGrouping.js';
+import SourcesBlock from './SourcesBlock.jsx';
 import { describeEntry, versionModelLabel } from '../services/versions.js';
 import './ChatArea.css';
 import { ReasoningBlock } from './ReasoningBlock.jsx';
@@ -211,81 +211,6 @@ export default function ChatArea({ messages: rawMessages, isGenerating, onSendMe
     );
 }
 
-// ── Sources block ────────────────────────────────────────────────────────────
-function SourceLink({ url, label }) {
-    return (
-        <a className="source-link" href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={14} className="sources-link-icon" />
-            <span className="source-link-text">{label}</span>
-        </a>
-    );
-}
-
-// One grouped source. A single-URL doc keeps the old look (the title is the
-// link). A multi-URL doc (e.g. a summary) looks like a source link too, but
-// clicking it reveals its URLs inline — a disclosure that needs no hover, so it
-// works on touch. A count badge + chevron signal that the row expands.
-function SourceGroup({ title, urls }) {
-    const [open, setOpen] = useState(false);
-
-    if (urls.length === 1) {
-        return (
-            <li>
-                <SourceLink url={urls[0]} label={title || formatSourceUrl(urls[0])} />
-            </li>
-        );
-    }
-
-    if (!title) {
-        return (
-            <>
-                {urls.map((url, i) => (
-                    <li key={i}><SourceLink url={url} label={formatSourceUrl(url)} /></li>
-                ))}
-            </>
-        );
-    }
-
-    return (
-        <li className={`source-group${open ? ' open' : ''}`}>
-            <button
-                type="button"
-                className="source-group-head"
-                aria-expanded={open}
-                onClick={() => setOpen((v) => !v)}
-            >
-                <ExternalLink size={14} className="sources-link-icon" />
-                <span className="source-group-title">{title}</span>
-                <span className="source-group-count">{urls.length}</span>
-                <ChevronDown size={14} className="source-group-chevron" />
-            </button>
-            <Expandable open={open}>
-                <ul className="source-group-links">
-                    {urls.map((url, i) => (
-                        <li key={i}><SourceLink url={url} label={formatSourceUrl(url)} /></li>
-                    ))}
-                </ul>
-            </Expandable>
-        </li>
-    );
-}
-
-function SourcesBlock({ sources }) {
-    const { t } = useTranslation();
-    const groups = groupSourcesByTitle(sources);
-    if (groups.length === 0) return null;
-    return (
-        <div className="sources-block">
-            <div className="sources-header">{t('sources')}</div>
-            <ul className="sources-list">
-                {groups.map((g, i) => (
-                    <SourceGroup key={i} title={g.title} urls={g.urls} />
-                ))}
-            </ul>
-        </div>
-    );
-}
-
 // ── Message bubble ───────────────────────────────────────────────────────────
 function CopyButton({ text, label, tip, align = 'left' }) {
     const [copied, setCopied] = useState(false);
@@ -402,7 +327,8 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
                     <MessageNotice message={message} isLast={isLast} onRetry={onRetry} statedAbove={stoppedByUser && showsReasoning} />
                 )}
 
-                {message.sources?.length > 0 && <SourcesBlock sources={message.sources} />}
+                {message.sources?.length > 0 && <SourcesBlock key={JSON.stringify([chatId, message.completionId])}
+                    message={message} chatId={chatId} setChats={setChats} />}
 
                 <div className="message-footer">
                     <div className="message-actions-bar">

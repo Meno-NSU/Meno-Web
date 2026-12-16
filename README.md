@@ -46,3 +46,16 @@ This project uses a GitHub Actions CI workflow to validate the codebase. On ever
 - Installs dependencies
 - Lints the code using ESLint (`npm run lint`)
 - Builds the production bundle (`npm run build`)
+
+### Sources under an answer
+
+The source editor requires the gateway with migration `0021_source_marks`. Deploy the API first.
+The editor sends the full list of hidden offsets in the original response to
+`PUT /v1/feedback/sources`. Only a confirmed save changes the displayed history.
+The editor is available for completed ordinary answers with a completion ID.
+
+`src/services/sourceDetails.js` maps hostnames to bundled icons. The files in `public/sites`
+use the icons published by [education.nsu.ru](https://education.nsu.ru/bachelor/) and
+[future.nsu.ru](https://future.nsu.ru/). Other hosts use a globe unless explicitly mapped.
+PDF hints come from the path or download parameters. Rendering the list never requests
+a favicon or file metadata from a source site.

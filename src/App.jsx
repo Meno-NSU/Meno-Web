@@ -16,6 +16,8 @@ import {
   sendChatMessage,
   recordArenaTurn,
   fetchServiceStatus,
+  getAuthToken,
+  getGuestToken,
   getPrivacySettings,
   patchPrivacySettings,
   getLegalDocuments,
@@ -462,6 +464,7 @@ function App() {
   const [consentDismissible, setConsentDismissible] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [improvementEnabled, setImprovementEnabled] = useState(null);
+  const [consentSave, setConsentSave] = useState('idle');
 
   // The version of every model entry seen in a model list, so a chat whose entry
   // vanished stays in that version (see fallbackModelId). Filled from `models` below.
@@ -479,7 +482,7 @@ function App() {
   // Initialize data and migrate stored chats to the chat-scoped config shape.
   useEffect(() => {
     // Mint a guest session on first load so anonymous requests carry X-Guest-Token,
-    // then decide whether to show the (non-blocking) improvement banner and read
+    // then decide whether to show the consent prompt and read
     // the current consent-document version.
     ensureGuestSession().then(async () => {
       let serverState = null;
@@ -488,7 +491,9 @@ function App() {
       } catch { /* unknown — the modal may still show */ }
       const deferredUntil = getConsentDeferredUntil();
       const show = shouldShowConsentModal({
-        decided: hasDecidedConsent(),
+        // Older clients marked the prompt as answered before the server saved
+        // it. If there is no service consent, ask again. Never infer a grant.
+        decided: hasDecidedConsent() && serverState?.serviceAndHistory !== false,
         deferredUntil,
         improvementGranted: !!serverState?.menoImprovement,
         now: Date.now(),
@@ -1572,100 +1577,76 @@ function App() {
     void handleSendMessage(message?.retry?.userText || '', { retryOf: message });
   };
 
-  // Current consent-document version, fetched on demand if the mount prime missed it.
-  const resolveConsentVersion = async () => {
-    if (consentVersionRef.current) return consentVersionRef.current;
-    try {
-      const docs = await getLegalDocuments();
-      consentVersionRef.current = docs.find((doc) => doc.kind === CONSENT_KIND)?.version || null;
-    } catch { /* leave null — the choice just won't be recorded this time */ }
-    return consentVersionRef.current;
-  };
-
-  // Records service consent (chat storage) + the improvement opt-in. `improve` is
-  // true for «Продолжить», false for «Не сейчас» — either way the chat is stored.
+  // Write a decision only for the identity that made it. A failed write (or
+  // an outdated document) must never turn into a local success on reload.
   const recordConsent = async (improve, source) => {
-    const version = await resolveConsentVersion();
-    if (!version) return;
+    if (consentSave === 'saving') return false;
+    const subject = () => getAuthToken() || getGuestToken();
+    const owner = subject();
+    setConsentSave('saving');
     try {
-      await patchPrivacySettings({
-        documentVersion: version,
+      if (!consentVersionRef.current) {
+        const docs = await getLegalDocuments();
+        consentVersionRef.current = docs.find((doc) => doc.kind === CONSENT_KIND)?.version;
+      }
+      if (!consentVersionRef.current || owner !== subject()) throw new Error('Consent context unavailable');
+      const saved = await patchPrivacySettings({
+        documentVersion: consentVersionRef.current,
         serviceAndHistory: true,
         menoImprovement: improve,
         source,
       });
-    } catch (error) {
-      console.warn('Consent choice not recorded', error);
+      if (owner !== subject() || !saved.serviceAndHistory || saved.menoImprovement !== improve) {
+        throw new Error('Consent not confirmed');
+      }
+      setImprovementEnabled(improve);
+      setConsentSave('idle');
+      return true;
+    } catch {
+      consentVersionRef.current = null;
+      setConsentSave('failed');
+      return false;
     }
   };
 
-  // «Продолжить»: grant the improvement opt-in (definitive — the gate won't nag again).
   const handleConsentContinue = async () => {
+    if (!await recordConsent(true, 'consent_modal')) return;
     setConsentDecided();
-    setImprovementEnabled(true); // consent granted → the settings toggle reflects it
     setIsConsentModalVisible(false);
-    await recordConsent(true, 'consent_modal');
   };
 
-  // «Не сейчас» (or X / Esc / backdrop on a re-prompt): defer. The chat is still
-  // stored (service consent recorded), improvement stays off, and the gate re-asks
-  // after CONSENT_REPROMPT_DAYS — gently, as a dismissible re-prompt.
   const handleConsentDefer = async () => {
+    if (!await recordConsent(false, 'consent_modal_defer')) return;
     deferConsent();
-    setConsentDismissible(true); // next appearance is a gentle re-prompt
-    setImprovementEnabled(false); // deferred → improvement stays off (matches «Не сейчас»)
+    setConsentDismissible(true);
     setIsConsentModalVisible(false);
-    await recordConsent(false, 'consent_modal_defer');
   };
 
-  // Registration records service consent (best-effort) so the account starts
-  // consented; improvement stays opt-in via the banner.
+  // Registration already created the account. If saving the checkbox fails,
+  // offer the consent choice again without submitting another registration.
   const handleRegister = async (email, password, nickname) => {
     const user = await auth.register(email, password, nickname);
-    setIsConsentModalVisible(false);
-    const version = await resolveConsentVersion();
-    if (version) {
-      // The mandatory registration checkbox is one affirmative act granting purposes 1-3 of
-      // the Consent document, so improvement (purpose 3) starts ON. The user can later revoke
-      // just purpose 3 from Settings ("Улучшать Менон на моих диалогах") without touching the
-      // service/history consent that keeps the account working.
-      patchPrivacySettings({
-        documentVersion: version,
-        serviceAndHistory: true,
-        menoImprovement: true,
-        source: 'registration',
-      }).catch((error) => console.warn('Registration consent not recorded', error));
-    }
+    const saved = await recordConsent(true, 'registration');
+    setIsConsentModalVisible(!saved);
     return user;
   };
 
-  // «Настройки»: open on the «О сервисе» menu; pre-fetch the improvement state so
-  // the «Данные и конфиденциальность» sub-view is ready when the user drills in.
   const handleOpenSettings = async () => {
     if (window.matchMedia?.('(max-width: 768px)')?.matches) setIsSidebarOpen(false);
     setIsSettingsOpen(true);
+    if (consentSave === 'saving') return;
+    setConsentSave('idle');
+    setImprovementEnabled(null);
     try {
       const state = await getPrivacySettings();
       setImprovementEnabled(!!state.menoImprovement);
-    } catch { /* leave unknown; the toggle still works optimistically */ }
+    } catch {
+      setConsentSave('unavailable');
+    }
   };
 
   const handleToggleImprovement = async (next) => {
-    setImprovementEnabled(next); // optimistic
-    setConsentDecided(); // an explicit settings choice — the gate should stop prompting
-    const version = await resolveConsentVersion();
-    if (!version) return;
-    try {
-      await patchPrivacySettings({
-        documentVersion: version,
-        serviceAndHistory: true,
-        menoImprovement: next,
-        source: 'settings',
-      });
-    } catch (error) {
-      console.warn('Improvement setting not saved', error);
-      setImprovementEnabled(!next); // revert
-    }
+    if (await recordConsent(next, 'settings')) setConsentDecided();
   };
 
   // Guest-only, by design: this clears `chats` (the localStorage-backed list),
@@ -1727,6 +1708,7 @@ function App() {
       localStorage.removeItem(CONSENT_DECISION_FLAG);
       localStorage.removeItem(CONSENT_DEFER_UNTIL_KEY);
     } catch { /* ignore */ }
+    setConsentSave('idle');
     setConsentDismissible(false); // fresh identity → next prompt is a first prompt
     await ensureGuestSession();
     const fresh = createNewChat({
@@ -1853,6 +1835,9 @@ function App() {
         <ConsentModal
           onContinue={handleConsentContinue}
           onDefer={handleConsentDefer}
+          saving={consentSave === 'saving'}
+          failed={consentSave === 'failed'}
+          onClose={() => setIsConsentModalVisible(false)}
           dismissible={consentDismissible}
         />
       )}
@@ -1865,6 +1850,7 @@ function App() {
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         improvementEnabled={improvementEnabled}
+        consentSave={consentSave}
         onToggleImprovement={handleToggleImprovement}
         isAuthenticated={auth.isAuthenticated}
         onClearHistory={handleClearLocalHistory}

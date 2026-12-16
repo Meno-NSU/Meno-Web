@@ -34,6 +34,7 @@ vi.mock('./services/api.js', () => ({
   fetchContributorLeaderboard: vi.fn(),
   fetchMe: vi.fn(),
   getAuthToken: vi.fn(),
+  getGuestToken: vi.fn(() => 'guest-token'),
   login: vi.fn(),
   register: vi.fn(),
   setAuthToken: vi.fn(),
@@ -238,6 +239,74 @@ describe('App — a signed-in user with no stored history can still send', () =>
   });
 });
 
+describe('App — confirmed privacy choices', () => {
+  const docs = [{ kind: 'personal_data_consent', version: '2.0' }];
+  const off = { serviceAndHistory: true, menoImprovement: false };
+  const on = { serviceAndHistory: true, menoImprovement: true };
+
+  beforeEach(() => {
+    getPrivacySettings.mockResolvedValue({ ...off, serviceAndHistory: false });
+    getLegalDocuments.mockResolvedValue(docs);
+  });
+
+  it('asks again for a missed write without replaying an old browser flag', async () => {
+    localStorage.setItem('meno.consentDecided', '1');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Продолжить' });
+    expect(patchPrivacySettings).not.toHaveBeenCalled();
+  });
+
+  it('waits for acknowledgement, then commits the choice once', async () => {
+    let finish;
+    patchPrivacySettings.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+    render(<App />);
+    const yes = await screen.findByRole('button', { name: 'Продолжить' });
+    fireEvent.click(yes);
+    expect(yes.disabled).toBe(true);
+    fireEvent.click(yes);
+    expect(localStorage.getItem('meno.consentDecided')).toBeNull();
+    await act(async () => { finish(on); });
+    expect(patchPrivacySettings).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem('meno.consentDecided')).toBe('1');
+    expect(screen.queryByText('Правила использования сервиса')).toBeNull();
+  });
+
+  it('lets the user retry after a missing document without assuming permission', async () => {
+    getLegalDocuments.mockResolvedValue([]);
+    patchPrivacySettings.mockResolvedValue(off);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Продолжить' }));
+    await screen.findByRole('alert');
+    expect(patchPrivacySettings).not.toHaveBeenCalled();
+    expect(localStorage.getItem('meno.consentDecided')).toBeNull();
+    getLegalDocuments.mockResolvedValue(docs);
+    fireEvent.click(screen.getByText('Не сейчас'));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(patchPrivacySettings).toHaveBeenCalledWith({
+      documentVersion: '2.0', serviceAndHistory: true, menoImprovement: false, source: 'consent_modal_defer',
+    });
+    expect(Number(localStorage.getItem('meno.consentDeferredUntil'))).toBeGreaterThan(Date.now());
+    expect(localStorage.getItem('meno.consentDecided')).toBeNull();
+  });
+
+  it('retains the last confirmed toggle on failure, including failed revocation', async () => {
+    getPrivacySettings.mockResolvedValue(on);
+    patchPrivacySettings.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(off);
+    const { container } = render(<App />);
+    fireEvent.click(container.querySelector('.sidebar-settings-btn'));
+    fireEvent.click(container.querySelector('.settings-data-row'));
+    const toggle = container.querySelector('.settings-improvement-toggle');
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    fireEvent.click(toggle);
+    await screen.findByRole('alert');
+    expect(toggle.checked).toBe(true);
+    expect(localStorage.getItem('meno.consentDecided')).toBeNull();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.checked).toBe(false));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
 describe('App — registration is one consent to purposes 1-3', () => {
   it('records menoImprovement:true (source registration) once the consent box is checked', async () => {
     // The mandatory registration checkbox grants purposes 1-3 in one act, so the
@@ -248,7 +317,7 @@ describe('App — registration is one consent to purposes 1-3', () => {
       token: 'tok-new',
       user: { id: 'u2', email: 'new@nsu.ru', nickname: null },
     });
-    patchPrivacySettings.mockResolvedValue({});
+    patchPrivacySettings.mockResolvedValue({ serviceAndHistory: true, menoImprovement: true });
     fetchConversations.mockResolvedValue([]);
     fetchConversation.mockResolvedValue({ turns: [] });
 

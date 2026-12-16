@@ -21,6 +21,7 @@ export default function SettingsModal({
     isOpen,
     onClose,
     improvementEnabled,
+    consentSave,
     onToggleImprovement,
     isAuthenticated = false,
     onClearHistory,
@@ -118,9 +119,13 @@ export default function SettingsModal({
                                 type="checkbox"
                                 className="settings-improvement-toggle"
                                 checked={!!improvementEnabled}
+                                disabled={improvementEnabled == null || consentSave === 'saving'}
                                 onChange={() => onToggleImprovement(!improvementEnabled)}
                             />
                         </label>
+
+                        {consentSave === 'failed' && <p className="consent-save-error" role="alert">{t('consentSaveFailed')}</p>}
+                        {consentSave === 'unavailable' && <p className="consent-save-error" role="alert">{t('consentReadFailed')}</p>}
 
                         {actions.map(action => (
                             <div key={action.key} className="settings-row">

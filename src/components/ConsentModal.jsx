@@ -11,27 +11,30 @@ import './ConsentModal.css';
 // First appearance is blocking (dismissible=false): the only exits are the two
 // buttons. Later re-prompts pass dismissible=true so X / Esc / backdrop quietly
 // defer again — gentler than nagging with a hard wall every time.
-export default function ConsentModal({ onContinue, onDefer, dismissible = false }) {
+export default function ConsentModal({ onContinue, onDefer, onClose, dismissible = false, saving = false, failed = false }) {
     const { t } = useTranslation();
+    // On error allow leaving without inventing a decision or persisting a flag.
+    const dismiss = saving ? null : failed ? onClose : dismissible ? onDefer : null;
 
     useEffect(() => {
-        if (!dismissible) return undefined;
-        const onKeyDown = (e) => { if (e.key === 'Escape') onDefer(); };
+        if (!dismiss) return undefined;
+        const onKeyDown = (e) => { if (e.key === 'Escape') dismiss(); };
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
-    }, [dismissible, onDefer]);
+    }, [dismiss]);
 
     return (
         <div
             className="consent-modal-overlay dialog-overlay"
-            onMouseDown={dismissible ? (e) => { if (e.target === e.currentTarget) onDefer(); } : undefined}
+            onMouseDown={dismiss ? (e) => { if (e.target === e.currentTarget) dismiss(); } : undefined}
         >
             <DialogSurface className="consent-modal-card" label={t('consentModalTitle')}>
-                {dismissible && (
+                {(dismissible || failed) && (
                     <button
                         type="button"
                         className="btn-icon consent-modal-close dialog-close"
-                        onClick={onDefer}
+                        onClick={dismiss}
+                        disabled={saving}
                         title={t('authClose')}
                         aria-label={t('authClose')}
                     >
@@ -57,10 +60,12 @@ export default function ConsentModal({ onContinue, onDefer, dismissible = false 
                     </a>
                     {t('consentModalGrantSuffix')}
                 </p>
-                <div className="consent-modal-actions">
+                {failed && <p className="consent-save-error" role="alert">{t('consentSaveFailed')}</p>}
+                <div className="consent-modal-actions" aria-busy={saving}>
                     <button
                         type="button"
                         className="consent-modal-defer"
+                        disabled={saving}
                         onClick={onDefer}
                     >
                         {t('consentModalDefer')}
@@ -68,6 +73,7 @@ export default function ConsentModal({ onContinue, onDefer, dismissible = false 
                     <button
                         type="button"
                         className="consent-modal-continue dialog-action"
+                        disabled={saving}
                         onClick={onContinue}
                     >
                         {t('consentModalContinue')}

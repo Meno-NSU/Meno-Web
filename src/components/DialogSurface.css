@@ -39,6 +39,11 @@
     color: var(--text-primary);
     text-wrap: balance;
 }
+.consent-save-error {
+    margin-top: 12px;
+    color: var(--danger);
+    font-size: var(--font-ui);
+}
 .dialog-surface .btn-icon { flex: none; }
 :where(.dialog-header) {
     display: flex;

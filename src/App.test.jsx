@@ -1019,13 +1019,16 @@ describe('App — the time an ended answer ran', () => {
     await waitFor(() => expect(screen.getByText('Начало ответа')).toBeTruthy());
   }
 
-  it('says "Остановлено · 4.1 с" when stopped 4.1 s after the request', async () => {
+  it('says "Остановлено · 4.1 с" when stopped 4.1 s after the request', async ({ onTestFinished }) => {
     hangingStream();
     const { container } = render(<App />);
     await ask(container);
     now = T0 + 4100;
+    const errors = vi.spyOn(console, 'error');
+    onTestFinished(() => errors.mockRestore());
     fireEvent.click(container.querySelector('.send-btn.stop'));
     await waitFor(() => expect(container.querySelector('.agent-thinking-summary').textContent).toBe('Остановлено · 4.1 с'));
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it('says how long it ran before a failure, too', async () => {

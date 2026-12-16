@@ -172,6 +172,8 @@ async function fetchWithLogging(url, options = {}) {
         return res;
     } catch (error) {
         const duration = Math.round(performance.now() - startTime);
+        // The caller distinguishes a deliberate stop from a deadline.
+        if (options.signal?.aborted && error?.name === 'AbortError') throw error;
         apiLogger.error(`<-- [${requestId}] ${method} ${url} - NETWORK/FETCH ERROR (${duration}ms)`, error);
 
         // Detailed error breakdown
@@ -830,7 +832,9 @@ export async function sendChatMessage({
         // leave the response open after giving up on its remaining events.
         if (reader) void reader.cancel().catch(() => {});
         const classified = abortErrorFor({ timeoutFired, error, modelId });
-        apiLogger.error('Error in sendChatMessage:', classified);
+        if (!(classified instanceof ChatAbortedError && signal?.aborted)) {
+            apiLogger.error('Error in sendChatMessage:', classified);
+        }
         throw classified;
     } finally {
         waitTimers?.clear();

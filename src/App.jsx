@@ -1535,12 +1535,12 @@ function App() {
     } catch (error) {
       // Taken before the overload probe below, which can take a while.
       const endedAt = Date.now();
-      console.error(error);
       if (error?.code === 'user_stopped') {
         // Manual stop: keep whatever streamed, show a neutral "Stopped" notice and
         // a retry. No /v1/status probe, no model refresh — nothing failed.
         setActiveChats((prev) => applyLastMessageNotice(prev, targetChatId, buildStopNotice(), { userText: trimmedText, endedAt }));
       } else {
+        console.error(error);
         // Overload UX: for a timeout, fetch live load so the message can show
         // "~N in progress" past the threshold. Retry re-runs this same user turn.
         const load =

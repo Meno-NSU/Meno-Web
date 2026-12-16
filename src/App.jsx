@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Sidebar from './components/Sidebar.jsx';
 import ChatArea from './components/ChatArea.jsx';
@@ -58,7 +58,7 @@ import { shouldShowSurvey } from './services/surveyGate.js';
 import { forgetFeedback } from './services/feedbackSync.js';
 import { hasSeenArenaIntro, markArenaIntroSeen } from './services/arenaIntro.js';
 import { watchFrameRate, isLowFrameRate } from './services/frameRate.js';
-import { rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
+import { chatCatalog, rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
 import { translateOnce as i18nLookup } from './i18n.js';
 import { buildErrorNotice, buildStopNotice } from './services/chatNotice.js';
 import { dropTrailingNotice } from './services/chatTurns.js';
@@ -332,6 +332,7 @@ function App() {
 
   // Data state
   const [models, setModels] = useState([]);
+  const pickerModels = useMemo(() => chatCatalog(models).models, [models]);
   const [kbs, setKbs] = useState([]);
 
   // Chat state. `chats` is the guest/local list (localStorage-backed).
@@ -429,9 +430,8 @@ function App() {
   // vanished stays in that version (see fallbackModelId). Filled from `models` below.
   const knownVersionsRef = useRef(new Map());
 
-  // The one rule for every model id the app picks on its own (a stored chat, a new
-  // chat, the default): keep a listed, usable id; otherwise another model of the same
-  // version, then the default (versions.js DEFAULT_CHOICES). After a reload nothing is
+  // Resolve the live chat route before every send, including retries. A saved
+  // Gemma choice follows its stand's primary and reserve. After a reload nothing is
   // known yet, so the version comes from the id's `@` suffix when it names a listed
   // version. On an empty list the candidate is kept as is.
   const resolveModelId = (list, candidate) => {
@@ -694,9 +694,8 @@ function App() {
     rememberVersions(knownVersionsRef.current, models);
   }, [models]);
 
-  // Auto-fallback when the selected model disappears from the available list
-  // or becomes locked behind login (e.g. the user signed out while an
-  // OpenRouter model was selected — the server would reject chat against it).
+  // Follow the stand's current route when a chat is restored or the primary
+  // recovers. Also handle models that disappear or require login after sign-out.
   useEffect(() => {
     if (models.length === 0 || !activeChatId) return;
     const target = fallbackModelId(models, selectedModel, knownVersionsRef.current);
@@ -1719,7 +1718,7 @@ function App() {
           theme={theme}
           toggleTheme={toggleTheme}
           isSidebarOpen={isSidebarOpen}
-          models={models}
+          models={pickerModels}
           selectedModel={selectedModel}
           onModelChange={handleModelChange}
           onDropdownOpen={handleModelsDropdownOpen}

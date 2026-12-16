@@ -11,6 +11,7 @@ import {
   rememberVersions,
   defaultModelId,
   fallbackModelId,
+  chatCatalog,
 } from './versions.js'
 
 describe('describeEntry', () => {
@@ -230,3 +231,38 @@ describe('modelsSignature', () => {
     expect(modelsSignature(up)).toBe(modelsSignature([...up].reverse()));
   });
 });
+
+describe('regular chat uses the primary and reserve of the same stand', () => {
+  const primary = 'gemma-4-26B-A4B-it'
+  const reserve = 'gemma-4-12B-it'
+  const down = { state: 'unreachable' }
+  const resolve = (models, id) => fallbackModelId(models, id, new Map())
+
+  it.each(['@ragu', '@menon-1.1', ''])('returns from the reserve on recovery for %s', (suffix) => {
+    const p = { id: primary + suffix, provider: suffix ? 'external' : 'vllm', arena: true }
+    const r = { ...p, id: reserve + suffix }
+    const old = { id: 'other' + suffix, provider: p.provider }
+    const up = [old, r, p]
+    const outage = [old, r, { ...p, status: down }]
+    expect(chatCatalog(up).models).toEqual([old, p])
+    expect(chatCatalog(outage).models).toEqual([old, r])
+    expect(resolve(up, r.id)).toBe(p.id)
+    expect(resolve(outage, p.id)).toBe(r.id)
+    expect(resolve([old, r], p.id)).toBe(r.id)
+    expect(resolve([old, p], r.id)).toBe(p.id)
+    expect(resolve(up, old.id)).toBe(old.id)
+    expect(resolve([r, { ...p, requires_auth: true }], r.id)).toBe(r.id)
+    expect(up).toHaveLength(3)
+  })
+
+  it('does not route an experimental stand or switch from Fast to RAGU', () => {
+    const models = ['@lab', '@ragu', '@menon-1.1'].flatMap(suffix =>
+      [reserve, primary].map(id => ({ id: id + suffix, provider: 'external' })))
+    expect(resolve(models, reserve + '@lab')).toBe(reserve + '@lab')
+    expect(resolve(models, reserve + '@menon-1.1')).toBe(primary + '@menon-1.1')
+    expect(defaultModelId(models)).toBe(primary + '@ragu')
+    expect(chatCatalog(models).models.map(m => m.id)).toEqual([
+      reserve + '@lab', primary + '@lab', primary + '@ragu', primary + '@menon-1.1',
+    ])
+  })
+})

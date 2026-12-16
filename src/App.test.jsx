@@ -903,3 +903,83 @@ describe('App — the time an ended answer ran', () => {
     await waitFor(() => expect(container.querySelector('.agent-thinking-summary').textContent).toBe('Обработка заняла 4.1 сек'));
   });
 });
+
+describe('App — ordinary Gemma chat and Arena routing', () => {
+  const gemma = (llm_id, llm_name) => ({
+    id: llm_id + '@ragu', llm_id, llm_name, provider: 'external',
+    stand_id: 'ragu', stand_name: 'RAGU', arena: true, status: { state: 'available' },
+  });
+  const primary = gemma('gemma-4-26B-A4B-it', 'Gemma 4 26B');
+  const reserve = gemma('gemma-4-12B-it', 'Gemma 4 12B');
+  const models = [reserve, primary];
+  const send = async (container, calls = 1) => {
+    fireEvent.change(container.querySelector('.chat-textarea'), { target: { value: 'Дальше' } });
+    fireEvent.submit(container.querySelector('.input-form'));
+    await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(calls));
+    return sendChatMessage.mock.calls.map(([payload]) => payload);
+  };
+
+  beforeEach(() => {
+    localStorage.setItem('pickedModelId', reserve.id);
+    fetchModels.mockResolvedValue({ models });
+    refreshModels.mockResolvedValue({ models });
+    sendChatMessage.mockImplementation(async ({ onEvent }) => {
+      onEvent({ type: 'content', fullContent: 'Ответ' });
+      return { content: 'Ответ' };
+    });
+  });
+
+  it('upgrades a saved pick and an old local chat without offering a separate 12B item', async () => {
+    saveChats([{
+      id: 'legacy', title: 'Тест', updatedAt: Date.now(),
+      runtimeConfig: { modelId: reserve.id, knowledgeBaseId: KB.id, sessionId: 'legacy' },
+      messages: [{ role: 'user', content: 'Начало' }, { role: 'assistant', content: 'Старый ответ', responseModelId: reserve.id }],
+    }]);
+    const { container } = render(<App />);
+    await waitFor(() => expect(screen.getByText('Старый ответ')).toBeTruthy());
+    expect(container.querySelector('.version-trigger-model')?.textContent).toBe(primary.llm_name);
+    fireEvent.click(container.querySelector('.model-dropdown-trigger'));
+    expect(container.querySelector('.version-row-chevron')).toBeNull();
+    const [payload] = await send(container);
+    expect(payload.modelId).toBe(primary.id);
+    expect(payload.messages[1].content).toBe('Старый ответ');
+  });
+
+  it('restores a server conversation without sending the next turn to its old 12B id', async () => {
+    getAuthToken.mockReturnValue('tok-existing');
+    fetchMe.mockResolvedValue({ id: 'u1', email: 'demo@nsu.ru', nickname: 'Demo' });
+    fetchConversations.mockResolvedValue([{ id: 'srv', preview: 'Начало', updated_at: '2026-07-20T00:00:00Z' }]);
+    fetchConversation.mockResolvedValue({ turns: [
+      { kind: 'user', content: 'Начало', created_at: 'x' },
+      { kind: 'answer', content: 'Старый ответ', model: reserve.id, request_id: 'run', sources: [], created_at: 'x' },
+    ] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(screen.getByText('Старый ответ')).toBeTruthy());
+    expect(container.querySelector('.message-model-label')?.textContent || '').not.toContain('26B');
+    const [payload] = await send(container);
+    expect(payload.modelId).toBe(primary.id);
+    expect(payload.sessionId).toBe('srv');
+  });
+
+  it('uses the reserve when the primary is unavailable and returns after a catalogue refresh', async () => {
+    fetchModels.mockResolvedValue({ models: [reserve, { ...primary, status: { state: 'unreachable' } }] });
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.chat-textarea')).toBeTruthy());
+    const [first] = await send(container);
+    expect(first.modelId).toBe(reserve.id);
+    fireEvent.click(container.querySelector('.model-dropdown-trigger'));
+    await waitFor(() => expect(container.querySelector('.version-trigger-model')?.textContent).toBe(primary.llm_name));
+    const [, second] = await send(container, 2);
+    expect(second.modelId).toBe(primary.id);
+  });
+
+  it('still sends both distinct model ids in Arena', async () => {
+    localStorage.setItem('meno.arenaIntroSeen', '1');
+    const { container } = render(<App />);
+    await waitFor(() => expect(container.querySelector('.version-trigger-model')?.textContent).toBe(primary.llm_name));
+    fireEvent.click(container.querySelector('.arena-toggle'));
+    const calls = await send(container, 2);
+    expect(calls.every(p => p.arena)).toBe(true);
+    expect(calls.map(p => p.modelId).sort()).toEqual([reserve.id, primary.id].sort());
+  });
+});

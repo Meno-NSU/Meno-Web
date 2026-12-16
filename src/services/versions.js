@@ -6,13 +6,21 @@ export const RAGU = 'ragu';
 const VERSION_ORDER = [RAGU, MENON_11];
 export const LEGACY_VERSIONS = new Set([MENON_10]);
 
+// These are the existing API ids. Only ordinary chat groups them by stand.
+// Arena, historical answers and callers requesting a specific checkpoint keep the full catalogue.
+const PRIMARY = 'gemma-4-26B-A4B-it';
+const RESERVE = 'gemma-4-12B-it';
+const CHAT_ROUTES = [RAGU, MENON_11, MENON_10].map((stand) =>
+  [PRIMARY, RESERVE].map((llm) => stand === MENON_10 ? llm : `${llm}@${stand}`),
+);
+
 // What a chat starts in when the person has not picked a model: the first of these that is listed, usable and
 // available, else the first of them that is listed and usable. A choice names a version and, optionally, its model.
 export const DEFAULT_CHOICES = [
-  { standId: RAGU, llmId: 'gemma-4-26B-A4B-it' },
-  { standId: RAGU, llmId: 'gemma-4-12B-it' },
-  { standId: MENON_11, llmId: 'gemma-4-26B-A4B-it' },
-  { standId: MENON_11, llmId: 'gemma-4-12B-it' },
+  { standId: RAGU, llmId: PRIMARY },
+  { standId: RAGU, llmId: RESERVE },
+  { standId: MENON_11, llmId: PRIMARY },
+  { standId: MENON_11, llmId: RESERVE },
   { standId: MENON_10 },
 ];
 
@@ -96,7 +104,29 @@ function firstUsable(entries) {
   return usable.find(isAvailable) ?? usable[0];
 }
 
-export function defaultModelId(models) {
+// Re-evaluate on every catalogue change. A saved 12B id (including one from
+// an outage) names the same stand and must not pin subsequent turns to the reserve.
+export function chatCatalog(entries) {
+  const byId = new Map(entries.map((m) => [m.id, m]));
+  const routes = new Map();
+  for (const ids of CHAT_ROUTES) {
+    const target = firstUsable(ids.map((id) => byId.get(id)).filter(Boolean));
+    if (target) {
+      for (const id of ids) routes.set(id, target.id);
+    }
+  }
+  return {
+    models: entries.filter((m) => !routes.has(m.id) || routes.get(m.id) === m.id),
+    routes,
+  };
+}
+
+export function defaultModelId(entries) {
+  const { models } = chatCatalog(entries);
+  return defaultFromOptions(models);
+}
+
+function defaultFromOptions(models) {
   const usable = (choice) => models.filter((m) => {
     const d = describeEntry(m);
     return isUsable(m) && d.standId === choice.standId && (!choice.llmId || d.llmId === choice.llmId);
@@ -112,11 +142,13 @@ export function defaultModelId(models) {
   return firstUsable(models)?.id ?? '';
 }
 
-// The model for `currentId` (a chat's model, or the person's pick): kept while listed and usable; otherwise
-// another model of its version; otherwise, as with no id at all, the default.
-export function fallbackModelId(models, currentId, known) {
-  if (!models.length) return currentId;
-  if (!currentId) return defaultModelId(models);
+// Resolve built-in Gemma choices using the current route for their stand.
+// Keep other usable picks, then try the same stand before falling back to the default.
+export function fallbackModelId(entries, currentId, known) {
+  if (!entries.length) return currentId;
+  const { models, routes } = chatCatalog(entries);
+  if (!currentId) return defaultFromOptions(models);
+  if (routes.has(currentId)) return routes.get(currentId);
   const current = models.find((m) => m.id === currentId);
   if (current && isUsable(current)) return currentId;
 
@@ -135,5 +167,5 @@ export function fallbackModelId(models, currentId, known) {
   const inVersion = groups.find((g) => g.standId === standId);
   const own = inVersion && firstUsable(inVersion.entries);
   if (own) return own.id;
-  return defaultModelId(models);
+  return defaultFromOptions(models);
 }

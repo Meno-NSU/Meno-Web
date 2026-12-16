@@ -125,7 +125,7 @@ export const ThumbsDownFill = glyph('ThumbsDownFill', <g fill="currentColor" tra
 // wrist so the mark in the header settles on the same icon as the sidebar.
 const sword = (
     <g transform="rotate(45 6.5 17.5)">
-        <rect x="5.3" y="-.25" width="2.4" height="17.75" rx="1.2" fill="var(--blade-surface, var(--bg-primary))" strokeWidth="1.1" />
+        <rect x="5.3" y="-.25" width="2.4" height="17.75" rx="1.2" fill="var(--blade-surface, var(--bg-primary, none))" strokeWidth="1.1" />
         <path d="M3 17.5h7m-3.5 0v4.25" />
     </g>
 );

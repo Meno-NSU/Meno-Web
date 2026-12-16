@@ -42,7 +42,7 @@
     gap: .6rem;
     margin-top: 1.2rem;
 }
-.consent-modal-actions button {
+.consent-modal-card .consent-modal-actions button {
     min-height: 38px;
     padding: .6rem 1.1rem;
     border-radius: .6rem;
@@ -59,10 +59,10 @@
 }
 @media (max-width: 480px) {
     .consent-modal-actions { flex-direction: column-reverse; }
-    .consent-modal-actions button { min-height: 44px; }
+    .consent-modal-card .consent-modal-actions button { min-height: 44px; }
 }
 @media (prefers-contrast: more) {
-    .consent-modal-card { --primary: var(--link); }
+    .consent-modal-card :is(.consent-modal-intro, .consent-modal-grant) a { color: var(--link); text-decoration: underline; }
     .consent-modal-actions .consent-modal-defer { color: var(--text-primary); }
     .consent-modal-actions .consent-modal-continue { background: #007791; }
 }

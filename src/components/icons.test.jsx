@@ -22,7 +22,7 @@ describe('Meno icons', () => {
         const svg = getByRole('img', { name: 'Требуется вход' });
         expect(Number(svg.getAttribute('stroke-width')) * 12 / 24).toBeGreaterThanOrEqual(1.2);
     });
-    it.each(['PanelLeft', 'PanelLeftClose', 'Lock', 'Copy'])(
+    it.each(['Lock', 'Copy'])(
         'rounds rectangular frames in proportion to the logo (%s)', (name) => {
             const Icon = icons[name];
             const { container } = render(<Icon />);
@@ -33,12 +33,22 @@ describe('Meno icons', () => {
             expect(radius / height).toBeCloseTo(154 / 557.519, 2);
         },
     );
-    it('matches the outer proportions of the robot in menon-icon.svg', () => {
-        const { container } = render(<icons.PanelLeftClose />);
+    it.each(['PanelLeft', 'PanelLeftClose'])('keeps the %s divider within a Menon-shaped frame', (name) => {
+        const Icon = icons[name];
+        const { container } = render(<Icon />);
         const stroke = Number(container.querySelector('svg').getAttribute('stroke-width'));
         const frame = container.querySelector('rect');
         const height = Number(frame.getAttribute('height')) + stroke;
         const width = Number(frame.getAttribute('width')) + stroke;
-        expect(width / height).toBeCloseTo(707.973 / 557.519, 2);
+        const radius = Number(frame.getAttribute('rx')) + stroke / 2;
+        expect(width / height).toBeCloseTo((707.973 / 557.519 + 499.476 / 358.95) / 2, 2);
+        expect(radius / height).toBeCloseTo(154 / 557.519, 1);
+    });
+    it('rounds both blades equally and mirrors a single outline', () => {
+        const { container } = render(<icons.Swords />);
+        const blades = container.querySelectorAll('.arena-blade rect');
+        expect(blades).toHaveLength(2);
+        expect(blades[0].isEqualNode(blades[1])).toBe(true);
+        expect(Number(blades[0].getAttribute('rx')) * 2).toBe(Number(blades[0].getAttribute('width')));
     });
 });

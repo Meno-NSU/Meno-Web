@@ -1,6 +1,7 @@
 // 24-unit grid. Round caps and joins keep diagonals and curves equally soft.
-// The outline of menon-icon.svg is 707.973 × 557.519 with r = 154.
-// At stroke 1.65 the frame below measures 21.65 × 17.05, outer r = 4.725.
+// The head is 1.27:1 with a corner radius of .276 of its height. Its inner
+// display is 1.39:1 with radius .234. Use the head for New Chat, the display for
+// bubbles and the midpoint for a panel with a permanent vertical divider.
 // Increase the relative weight for the smallest glyphs to retain a 1.2px line.
 function glyph(name, drawing) {
     function Icon({ size = 20, title, style, ...props }) {
@@ -23,8 +24,9 @@ function glyph(name, drawing) {
     return Icon;
 }
 
-const frame = <rect x="2" y="4.3" width="20" height="15.4" rx="3.9" />;
-const bubble = <path d="M6.4 3.5h11.2a4.1 4.1 0 0 1 4.1 4.1v6.3a4.1 4.1 0 0 1-4.1 4.1H11l-5.6 3a.75.75 0 0 1-1.1-.7v-2.9a4.1 4.1 0 0 1-2-3.5V7.6a4.1 4.1 0 0 1 4.1-4.1Z" />;
+const frame = <rect x="2" y="4.7" width="20" height="14.6" rx="3.5" />;
+const panel = <>{frame}<path d="M8 4.7v14.6" /></>;
+const bubble = <path d="M5.5 4.1h13a3.3 3.3 0 0 1 3.3 3.3v7a3.3 3.3 0 0 1-3.3 3.3h-7.8l-4.1 2.55a.8.8 0 0 1-1.22-.68V17.7a3.3 3.3 0 0 1-3.18-3.3v-7a3.3 3.3 0 0 1 3.3-3.3Z" />;
 const ring = <circle cx="12" cy="12" r="9.5" />;
 const back = <path d="M20 12H4m7-7-7 7 7 7" />;
 const smallBack = <path d="M16.5 12h-9m4-4-4 4 4 4" />;
@@ -32,8 +34,8 @@ const chevron = <path d="m9 5.5 6.5 6.5L9 18.5" />;
 const tick = <path d="m4 12 5.5 5.5L20 7" />;
 
 // Navigation and conversations
-export const PanelLeftClose = glyph('PanelLeftClose', <>{frame}<path d="M8.5 4.5v15" /></>);
-export const PanelLeft = glyph('PanelLeft', <>{frame}<path d="M8.5 4.5v15" /><path d="m13.5 9 3 3-3 3" /></>);
+export const PanelLeftClose = glyph('PanelLeftClose', panel);
+export const PanelLeft = glyph('PanelLeft', <>{panel}<path d="m13.4 9.2 2.8 2.8-2.8 2.8" /></>);
 export const Menu = glyph('Menu', <path d="M3.5 5.5h17M3.5 12h17M3.5 18.5h17" />);
 export const MessageSquare = glyph('MessageSquare', bubble);
 export const MessageTyping = glyph('MessageTyping', <>
@@ -41,8 +43,8 @@ export const MessageTyping = glyph('MessageTyping', <>
     <path d="M8 11h.01M12 11h.01M16 11h.01" strokeWidth="2.3" />
 </>);
 export const MessageSquarePlus = glyph('MessageSquarePlus', <>
-    <path d="M11 4H7.33A4.33 4.33 0 0 0 3 8.33v8.34A4.33 4.33 0 0 0 7.33 21h8.34A4.33 4.33 0 0 0 20 16.67V13" />
-    <path d="m9 15 1-4 7.8-7.8a2.12 2.12 0 0 1 3 3L13 14Z" />
+    <path d="M10.8 5.3H6.1a3.6 3.6 0 0 0-3.6 3.6v7.2a3.6 3.6 0 0 0 3.6 3.6h11.6a3.6 3.6 0 0 0 3.6-3.6v-3.6" />
+    <path d="m9.6 14.6 1-4 7.6-7.6a2.12 2.12 0 0 1 3 3l-7.6 7.6Z" />
 </>);
 export const RateReview = glyph('RateReview', <>{bubble}<path d="M7.5 8.5h9M7.5 13h5" /></>);
 export const Copy = glyph('Copy', <>
@@ -123,15 +125,14 @@ export const ThumbsDownFill = glyph('ThumbsDownFill', <g fill="currentColor" tra
 // wrist so the mark in the header settles on the same icon as the sidebar.
 const sword = (
     <g transform="rotate(45 6.5 17.5)">
-        <path d="M5.75 17.5 5.9 1 6.5-1.5 7.1 1 7.25 17.5Z" fill="currentColor" strokeWidth=".75" />
-        <path d="M3 17.5h7m-3.5 0V22" />
-        <circle cx="6.5" cy="22" r="1.25" fill="currentColor" stroke="none" />
+        <rect x="5.3" y="-.25" width="2.4" height="17.75" rx="1.2" fill="var(--blade-surface, var(--bg-primary))" strokeWidth="1.1" />
+        <path d="M3 17.5h7m-3.5 0v4.25" />
     </g>
 );
 export const Swords = glyph('Swords', <>
     <g className="arena-blade left">{sword}</g>
     <g className="arena-blade right"><g transform="translate(24) scale(-1 1)">{sword}</g></g>
-    <path className="arena-spark" d="M12 1.5V4M8.5 3l1 1.75M15.5 3l-1 1.75" opacity="0" />
+    <path className="arena-spark" d="M12 1.5V4M8.5 3l1 1.75M15.5 3l-1 1.75" opacity="0" strokeWidth="1.2" />
 </>);
 export const Trophy = glyph('Trophy', <path d="M7.5 3.5h9A1.5 1.5 0 0 1 18 5v4.5a6 6 0 0 1-12 0V5a1.5 1.5 0 0 1 1.5-1.5ZM6 6H3a1 1 0 0 0-1 1c0 3 1.8 5 4.5 5M18 6h3a1 1 0 0 1 1 1c0 3-1.8 5-4.5 5M12 15.5v5m-4 0h8" />);
 export const Handshake = glyph('Handshake', <path d="m2 12 3-6 5.5.4m-8.5 5.6 8.7 7.3c1.8 1.4 3.2.1 3.3-1.1 1.7.5 2.8-.3 2.9-1.8 1.7.1 2.6-1.2 2-2.5L14 9.3l-3 2c-2 1.4-4-.6-2.7-2.2l3-3.6c.6-.7 1.4-1 2.2-.9L19 6l3 6-3.1 1.9m-5 4.3L11.5 16m5.4.4L14 14" />);

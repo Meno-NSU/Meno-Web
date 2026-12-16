@@ -264,6 +264,7 @@
     color: var(--accent-ink);
     font-weight: 500;
 }
+.sidebar-action-btn.arena { --blade-surface: var(--sidebar-bg); }
 .sidebar-action-btn[aria-current=page] .sidebar-action-icon,
 .sidebar-action-btn.arena.active .sidebar-action-icon { color: var(--primary); }
 

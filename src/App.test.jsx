@@ -1070,8 +1070,11 @@ describe('App — ordinary Gemma chat and Arena routing', () => {
       messages: [{ role: 'user', content: 'Начало' }, { role: 'assistant', content: 'Старый ответ', responseModelId: reserve.id }],
     }]);
     const { container } = render(<App />);
-    await waitFor(() => expect(screen.getByText('Старый ответ')).toBeTruthy());
-    expect(container.querySelector('.version-trigger-model')?.textContent).toBe(primary.llm_name);
+    // A cached answer may render before the asynchronous model catalogue arrives.
+    await waitFor(() => {
+      expect(screen.getByText('Старый ответ')).toBeTruthy();
+      expect(container.querySelector('.version-trigger-model')?.textContent).toBe(primary.llm_name);
+    });
     fireEvent.click(container.querySelector('.model-dropdown-trigger'));
     expect(container.querySelector('.model-choices')).toBeNull();
     expect(container.querySelector('.message-model-label').textContent).toContain('Gemma 4 12B');

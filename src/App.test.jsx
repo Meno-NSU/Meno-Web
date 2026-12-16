@@ -239,6 +239,23 @@ describe('App — a signed-in user with no stored history can still send', () =>
   });
 });
 
+it('plays the first duel in the intro only, then in the header on later entries', async () => {
+  const { container } = render(<App />);
+  await waitFor(() => expect(container.querySelector('.chat-textarea')?.disabled).toBe(false));
+  const toggle = () => fireEvent.click(container.querySelector('.settings-actions .arena-toggle'));
+  const animatedHeader = () => container.querySelector('.arena-context .arena-mark[data-animate]');
+  toggle();
+  expect(container.querySelector('.arena-intro-card .arena-mark[data-animate]')).toBeTruthy();
+  expect(animatedHeader()).toBeNull();
+  fireEvent.click(container.querySelector('.arena-intro-ok'));
+  expect(container.querySelector('.arena-intro-card')).toBeNull();
+  expect(animatedHeader()).toBeNull();
+  toggle();
+  toggle();
+  expect(container.querySelector('.arena-intro-card')).toBeNull();
+  expect(animatedHeader()).toBeTruthy();
+});
+
 describe('App — confirmed privacy choices', () => {
   const docs = [{ kind: 'personal_data_consent', version: '2.0' }];
   const off = { serviceAndHistory: true, menoImprovement: false };
@@ -289,6 +306,28 @@ describe('App — confirmed privacy choices', () => {
     expect(localStorage.getItem('meno.consentDecided')).toBeNull();
   });
 
+  it.each([true, false])('moves the switch immediately while saving %s, then confirms once', async (next) => {
+    let finish;
+    getPrivacySettings.mockResolvedValue(next ? off : on);
+    patchPrivacySettings.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const { container } = render(<App />);
+    fireEvent.click(container.querySelector('.sidebar-settings-btn'));
+    fireEvent.click(container.querySelector('.settings-data-row'));
+    const toggle = container.querySelector('.settings-improvement-toggle');
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(!next);
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(next);
+    expect(toggle.getAttribute('aria-busy')).toBe('true');
+    expect(toggle.disabled).toBe(true);
+    expect(localStorage.getItem('meno.consentDecided')).toBeNull();
+    await act(async () => { finish(next ? on : off); });
+    expect(patchPrivacySettings).toHaveBeenCalledTimes(1);
+    expect(toggle.checked).toBe(next);
+    expect(toggle.disabled).toBe(false);
+    expect(localStorage.getItem('meno.consentDecided')).toBe('1');
+  });
+
   it('retains the last confirmed toggle on failure, including failed revocation', async () => {
     getPrivacySettings.mockResolvedValue(on);
     patchPrivacySettings.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(off);
@@ -298,6 +337,7 @@ describe('App — confirmed privacy choices', () => {
     const toggle = container.querySelector('.settings-improvement-toggle');
     await waitFor(() => expect(toggle.checked).toBe(true));
     fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
     await screen.findByRole('alert');
     expect(toggle.checked).toBe(true);
     expect(localStorage.getItem('meno.consentDecided')).toBeNull();

@@ -1,6 +1,18 @@
 .arena-intro-overlay { z-index: 1100; }
 .arena-intro-card { text-align: center; }
 .arena-intro-icon { display: flex; justify-content: center; color: var(--primary); margin: 8px 0 14px; }
-.arena-intro-icon .arena-mark { width: 98px; }
+/* Let the dialog settle before the single, slightly slower exchange. */
+.arena-intro-icon .arena-mark {
+    width: 98px;
+    --meet-delay: 200ms;
+    --duel-duration: 1040ms;
+}
 .arena-intro-body { margin: 12px 0 22px; line-height: 1.6; color: var(--text-secondary); text-wrap: pretty; }
-.arena-intro-ok { width: 100%; }
+.arena-intro-card .arena-intro-ok {
+    width: 100%;
+    color: #fff;
+    font-weight: 500;
+}
+@media (prefers-contrast: more) {
+    .arena-intro-card .arena-intro-ok { background: #007791; }
+}

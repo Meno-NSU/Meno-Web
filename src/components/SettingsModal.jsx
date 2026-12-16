@@ -119,6 +119,7 @@ export default function SettingsModal({
                                 type="checkbox"
                                 className="settings-improvement-toggle"
                                 checked={!!improvementEnabled}
+                                aria-busy={consentSave === 'saving' || undefined}
                                 disabled={improvementEnabled == null || consentSave === 'saving'}
                                 onChange={() => onToggleImprovement(!improvementEnabled)}
                             />

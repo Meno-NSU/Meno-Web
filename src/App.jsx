@@ -464,6 +464,7 @@ function App() {
   const [consentDismissible, setConsentDismissible] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [improvementEnabled, setImprovementEnabled] = useState(null);
+  const [pendingImprovement, setPendingImprovement] = useState(null);
   const [consentSave, setConsentSave] = useState('idle');
 
   // The version of every model entry seen in a model list, so a chat whose entry
@@ -1646,7 +1647,12 @@ function App() {
   };
 
   const handleToggleImprovement = async (next) => {
+    if (consentSave === 'saving' || improvementEnabled == null) return;
+    // Start the switch transition in this click. Only the server response can
+    // change the confirmed preference, so a failed save rolls back naturally.
+    setPendingImprovement(next);
     if (await recordConsent(next, 'settings')) setConsentDecided();
+    setPendingImprovement(null);
   };
 
   // Guest-only, by design: this clears `chats` (the localStorage-backed list),
@@ -1769,6 +1775,7 @@ function App() {
           onModelChange={handleModelChange}
           onDropdownOpen={handleModelsDropdownOpen}
           isArenaMode={isArenaMode}
+          arenaIntroOpen={showArenaIntro}
           setIsArenaMode={handleArenaModeChange}
           currentView={currentView}
           setCurrentView={setCurrentView}
@@ -1849,7 +1856,7 @@ function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        improvementEnabled={improvementEnabled}
+        improvementEnabled={pendingImprovement ?? improvementEnabled}
         consentSave={consentSave}
         onToggleImprovement={handleToggleImprovement}
         isAuthenticated={auth.isAuthenticated}

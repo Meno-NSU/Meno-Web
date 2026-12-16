@@ -51,12 +51,14 @@
     48% { opacity: 1; transform: translateY(-1px) scale(1); }
 }
 @media (prefers-reduced-motion: no-preference) {
-    .app-container:not(:has(.arena-intro-overlay)) .arena-context {
-        --duel: 920ms ease-in-out var(--meet-delay) backwards;
+    .arena-context {
         animation: surfaceFade var(--icon-change) ease-out var(--meet-delay) backwards;
     }
-    .arena-context .arena-mark img { animation: arenaMeet var(--duel); }
-    .arena-context .arena-blade { animation: arenaParry var(--duel); }
-    .arena-context .arena-spark { animation: arenaTouch var(--duel); }
+    .arena-mark[data-animate] {
+        --duel: var(--duel-duration, 920ms) ease-in-out var(--meet-delay, 0ms) backwards;
+    }
+    .arena-mark[data-animate] img { animation: arenaMeet var(--duel); }
+    .arena-mark[data-animate] .arena-blade { animation: arenaParry var(--duel); }
+    .arena-mark[data-animate] .arena-spark { animation: arenaTouch var(--duel); }
     .settings-controls .model-dropdown { animation: surfaceFade var(--icon-response) ease-out; }
 }

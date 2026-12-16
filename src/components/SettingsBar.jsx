@@ -9,7 +9,7 @@ import './SettingsBar.css';
 export default function SettingsBar({
     theme, toggleTheme, isSidebarOpen,
     models, selectedModel, onModelChange, onDropdownOpen,
-    isArenaMode, setIsArenaMode,
+    isArenaMode, setIsArenaMode, arenaIntroOpen,
     currentView, setCurrentView,
     onOpenSidebar,
     onNewChat,
@@ -60,7 +60,7 @@ export default function SettingsBar({
                 {isArenaMode ? (
                     <>
                         <span className="arena-context" role="status">
-                            <ArenaMark />
+                            <ArenaMark animateOnMount={!arenaIntroOpen} />
                             <span className="arena-caption">{t('arenaCompare')}</span>
                         </span>
                         <button type="button" className="arena-toggle mobile-arena-toggle"

@@ -29,7 +29,7 @@ export default function FeedbackStatus({ send, settled = null, className = '', c
                     role="status"
                     style={{ '--feedback-thanks-out': `${THANKS_MS - 400}ms` }}
                 >
-                    <Check size={15} className="feedback-status-icon" style={INLINE_ICON} />
+                    <Check size={16} className="feedback-status-icon" style={INLINE_ICON} />
                     <span className="feedback-status-body">
                         {settled}
                         {settled && send.thanks ? ' ' : null}
@@ -40,12 +40,12 @@ export default function FeedbackStatus({ send, settled = null, className = '', c
             )}
             {send.error && (
                 <div className={`feedback-status error ${className}`} role="alert">
-                    <AlertCircle size={15} className="feedback-status-icon" style={INLINE_ICON} />
+                    <AlertCircle size={16} className="feedback-status-icon" style={INLINE_ICON} />
                     <span className="feedback-status-body">
                         {t(send.error.key)}
                         {send.error.canRetry && (
                             <button type="button" className="feedback-status-retry" onClick={send.retry}>
-                                <RotateCw size={13} />
+                                <RotateCw size={14} />
                                 {t('feedbackRetry')}
                             </button>
                         )}

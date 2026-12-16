@@ -1,208 +1,82 @@
-.settings-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(10, 12, 16, 0.4);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    padding: 1rem;
-    animation: settingsFadeIn 0.15s ease;
-}
-
-@keyframes settingsFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-.settings-card {
-    width: min(480px, 100%);
-    max-height: calc(100vh - 2rem);
-    overflow-y: auto;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 1rem;
-    box-shadow: var(--shadow-lg);
-    animation: settingsIn 0.18s ease;
-}
-
-@keyframes settingsIn {
-    from { opacity: 0; transform: translateY(8px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
+.settings-card { --dialog-width: 524px; }
 .settings-header {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.9rem 1.1rem;
-    border-bottom: 1px solid var(--border-color);
+    position: sticky;
+    top: calc(-1 * var(--inset));
+    z-index: 1;
+    background: var(--bg-primary);
+    margin: calc(-1 * var(--inset)) -8px 0 0;
+    padding: calc(var(--inset) - 6px) 0 8px;
 }
-
-.settings-back,
-.settings-close {
-    width: 32px;
-    height: 32px;
-    flex: none;
-}
-
-.settings-header-spacer {
-    width: 32px;
-    flex: none;
-}
-
-.settings-title {
-    flex: 1;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-.settings-body {
-    padding: 0.5rem 1.25rem 1rem;
-}
-
-/* ---- menu view («О сервисе») ---- */
+.settings-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.settings-back { margin-left: -8px; }
+.settings-body { animation: contentEnter 170ms var(--ease-out); }
+.settings-body:has(.settings-row-nav) { margin-inline: -10px; }
 .settings-section-label {
-    font-size: 0.72rem;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--text-tertiary);
-    padding: 0.6rem 0 0.2rem;
+    border-top: 1px solid var(--border-color);
+    margin: 10px 10px 4px;
+    padding-top: 14px;
+    font-size: var(--font-small);
+    color: var(--text-muted);
 }
-
 .settings-row-nav {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 12px;
     width: 100%;
-    padding: 0.85rem 0.15rem;
-    border: none;
-    border-bottom: 1px solid var(--border-color);
-    background: transparent;
+    padding: 11px 10px;
+    min-height: 46px;
+    border-radius: var(--radius-md);
     color: var(--text-primary);
-    font-size: 0.92rem;
     text-align: left;
     text-decoration: none;
-    cursor: pointer;
-    transition: color 0.15s ease;
+    transition: background-color 150ms;
 }
-
-.settings-row-nav:last-child {
-    border-bottom: none;
-}
-
-.settings-row-nav:hover {
-    color: var(--accent-primary);
-}
-
-.settings-row-nav svg {
-    flex: none;
-    color: var(--text-tertiary);
-}
-
-.settings-row-nav:hover svg {
-    color: var(--accent-primary);
-}
-
-/* ---- data sub-view («Данные и конфиденциальность») ---- */
+.settings-row-nav:hover { background: var(--bg-secondary); }
+.settings-row-nav svg { flex: none; color: var(--text-muted); transition: color 150ms; }
+.settings-row-nav:is(:hover,:focus-visible) svg { color: var(--primary); }
 .settings-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 0.9rem 0;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0;
     border-bottom: 1px solid var(--border-color);
 }
-
-.settings-row:last-child {
-    border-bottom: none;
-}
-
-.settings-row-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.15rem;
-    flex: 1;
-    min-width: 0; /* let the text shrink/wrap so action buttons always fit the card */
-}
-
-.settings-row-label {
-    font-size: 0.92rem;
-    color: var(--text-primary);
+.settings-row:last-child { padding-bottom: 0; border-bottom: none; }
+.settings-row-text { display: grid; gap: 5px; flex: 1 1 235px; min-width: 0; }
+.settings-row-label { font-size: .9375rem; line-height: 1.4; font-weight: 500; }
+.settings-row-hint, .settings-storage-note { color: var(--text-muted); font-size: var(--font-small); }
+.settings-storage-note { border-top: 1px solid var(--border-color); padding-top: 16px; margin: 10px 10px 0; }
+.settings-improvement-toggle { align-self: start; margin-left: auto; }
+.settings-row:has(input) { flex-wrap: nowrap; cursor: pointer; }
+.settings-row button {
+    min-height: var(--control-height);
+    padding: 7px 13px;
+    border-radius: var(--radius-control);
+    font-size: var(--font-small);
     font-weight: 500;
-}
-
-.settings-row-hint {
-    font-size: 0.78rem;
-    color: var(--text-tertiary);
-    line-height: 1.4;
-}
-
-.settings-storage-note {
-    font-size: 0.75rem;
-    color: var(--text-tertiary);
-    line-height: 1.45;
-    margin: 0.75rem 0 0;
-    padding: 0 0.25rem;
-}
-
-.settings-improvement-toggle {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    accent-color: var(--accent-primary);
-    cursor: pointer;
-}
-
-.settings-clear,
-.settings-clear-confirm,
-.settings-clear-cancel,
-.settings-history,
-.settings-history-confirm,
-.settings-history-cancel,
-.settings-delete,
-.settings-delete-confirm,
-.settings-delete-cancel {
-    flex: none;
-    padding: 0.4rem 0.7rem;
-    border-radius: 0.5rem;
-    font-size: 0.82rem;
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
-    color: var(--text-primary);
-    transition: all 0.15s ease;
+    color: var(--text-secondary);
+    transition: color 150ms, background-color 150ms, border-color 150ms;
 }
-
-.settings-clear:hover,
-.settings-history:hover {
-    border-color: var(--danger);
+.settings-row button:hover { background: var(--bg-tertiary); }
+.settings-row button.settings-delete {
+    border-color: transparent;
     color: var(--danger);
-}
-
-.settings-confirm-group {
-    display: flex;
-    gap: 0.4rem;
-    flex: none;
-}
-
-.settings-clear-confirm,
-.settings-history-confirm,
-.settings-delete-confirm {
-    background: var(--danger);
-    border-color: var(--danger);
-    color: #fff;
-}
-
-.settings-delete {
-    color: var(--danger);
-    border-color: var(--danger);
-}
-
-.settings-delete:hover {
     background: var(--danger-bg);
+}
+.settings-row button:is(.settings-clear,.settings-history,.settings-delete):hover {
+    border-color: var(--danger);
+    color: var(--danger);
+}
+@media (max-width: 430px) {
+    .settings-row:not(:has(input)) .settings-row-text { flex-basis: 100%; }
+    .settings-row > button { width: 100%; }
+}
+
+@media (max-width: 370px) {
+    .settings-header { gap: 4px; }
+    .settings-header .settings-title { font-size: 1rem; }
 }

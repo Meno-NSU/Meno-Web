@@ -1,64 +1,17 @@
 .leaderboard-container {
-    position: relative;
-    padding: 2rem;
-    /* Fill the whole chat area. The X close button (position: absolute
-       top/right) then sits in the corner of the chat window itself instead
-       of a narrow centered card. The vertical scrollbar lives on the right
-       edge of this container, where the user expects it. */
-    width: 100%;
-    height: 100%;
+    padding: clamp(20px, 4vw, 52px) clamp(16px, 3vw, 40px);
     overflow-y: auto;
-    box-sizing: border-box;
+    min-height: 0;
+    flex: 1;
+    animation: contentEnter 200ms var(--ease-out);
 }
-
-/* Keep the actual content at a readable width on ultra-wide monitors so
-   text doesn't stretch edge-to-edge. */
-.leaderboard-container > .leaderboard-header,
-.leaderboard-container > .leaderboard-tabs,
-.leaderboard-container > .table-wrapper {
-    max-width: 1100px;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-.leaderboard-container {
-    animation: leaderboardIn 0.25s ease;
-}
-
-@keyframes leaderboardIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-/* Tab switch: .table-wrapper is keyed by tab, so it remounts and fades. */
-.table-wrapper {
-    animation: tableTabIn 0.2s ease;
-}
-
-@keyframes tableTabIn {
-    from {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
-}
-
-/* Models / Contributors tab switcher */
+.leaderboard-container > * { margin-inline: auto; max-width: 60rem; }
 .leaderboard-tabs {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 4px;
     background: var(--bg-tertiary);
-    border-radius: 0.6rem;
+    border-radius: var(--radius-md);
     padding: 4px;
     margin-bottom: 1.5rem;
     max-width: 420px;
@@ -66,89 +19,74 @@
 
 .leaderboard-tab {
     padding: 0.5rem 0.75rem;
-    border-radius: 0.45rem;
-    font-size: 0.95rem;
+    border-radius: var(--radius-sm);
+    min-height: 36px;
+    font-size: var(--font-ui);
     font-weight: 500;
     color: var(--text-secondary);
-    transition: all 0.15s ease;
+    transition: color 150ms, background-color 150ms, box-shadow 150ms;
 }
 
+@media (pointer: coarse) { .leaderboard-tab { min-height: 42px; } }
 .leaderboard-tab.active {
     background: var(--bg-primary);
-    color: var(--text-primary);
+    color: var(--accent-ink);
     box-shadow: var(--shadow-sm);
 }
 
+
 .leaderboard-header {
-    text-align: center;
-    margin-bottom: 2rem;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 24px;
 }
-
-.trophy-icon {
-    color: var(--primary);
-    margin-bottom: 1rem;
+.trophy-icon { color: var(--primary); }
+.leaderboard-header h1 { font-size: clamp(1.25rem, 2vw, 1.65rem); line-height: 1.25; font-weight: 600; letter-spacing: -.025em; }
+.leaderboard-header p { grid-column: 1 / -1; font-size: var(--font-ui); line-height: 1.5; color: var(--text-secondary); }
+.leaderboard-close-btn {
+    width: var(--control-height);
+    height: var(--control-height);
+    display: grid;
+    place-items: center;
+    color: var(--text-secondary);
+    border-radius: var(--radius-control);
+    transition: background-color 150ms;
 }
-
-.leaderboard-header h1 {
-    font-size: 2rem;
-    color: var(--text-1);
-    margin-bottom: 0.5rem;
-}
-
-.leaderboard-header p {
-    color: var(--text-2);
-}
-
+.leaderboard-close-btn:hover { background: var(--bg-tertiary); }
 .table-wrapper {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-panel);
     overflow: hidden;
+    animation: surfaceFade 160ms ease-out;
 }
-
 .leaderboard-table {
     width: 100%;
     border-collapse: collapse;
+    font-size: var(--font-ui);
+    font-variant-numeric: tabular-nums;
 }
-
-.leaderboard-table th,
-.leaderboard-table td {
-    padding: 1rem 1.5rem;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
+.leaderboard-table :is(th,td) { padding: 16px; text-align: left; }
+.leaderboard-table tr + tr { border-top: 1px solid var(--border-color); }
+.leaderboard-table th { font-size: var(--font-small); font-weight: 500; background: var(--bg-secondary); color: var(--text-muted); }
+.leaderboard-table :is(th,td):nth-child(n+3) { text-align: right; }
+/* Tint the whole row, including the gaps in the compact card layout. */
+.leaderboard-table tbody tr { transition: background-color 150ms; }
+.leaderboard-table .rank-1 { background-color: var(--accent-soft); }
+.leaderboard-table .rank-1 .rank-col { color: var(--accent-ink); font-weight: 700; }
+@media (hover: hover) {
+    .leaderboard-table tbody tr:hover { background-color: var(--bg-secondary); }
+    .leaderboard-table tbody .rank-1:hover { background-color: var(--accent-soft-hover); }
 }
-
-.leaderboard-table th {
-    background: var(--surface-3);
-    color: var(--text-2);
-    font-weight: 600;
-    text-transform: uppercase;
-    font-size: 0.8rem;
-    letter-spacing: 0.05em;
-}
-
-.leaderboard-table tr:last-child td {
-    border-bottom: none;
-}
-
-.leaderboard-table tbody tr:hover {
-    background: var(--surface-3);
-}
-
-.rank-col {
-    font-weight: bold;
-    color: var(--text-1);
-}
-
-.setup-name {
-    font-weight: 600;
-    color: var(--text-1);
-}
-
+.setup-name { font-weight: 500; overflow-wrap: anywhere; text-wrap: balance; }
+.rank-col { color: var(--text-secondary); }
+.leaderboard-table .elo-col { font-weight: 600; color: var(--accent-ink); }
 .setup-participant {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    min-height: 26px;
     gap: 0.25rem 0.5rem;
 }
 
@@ -157,10 +95,11 @@
     align-items: center;
     justify-content: center;
     flex: none;
-    width: 26px;
-    height: 26px;
+    width: 32px;
+    height: 32px;
+    margin-block: -3px;
     padding: 0;
-    border-radius: 50%;
+    border-radius: var(--radius-sm);
     border: 0;
     background: transparent;
     color: var(--text-secondary);
@@ -169,16 +108,17 @@
 
 .setup-info:hover,
 .setup-info[aria-expanded='true'] {
-    background: var(--surface-3);
-    color: var(--text-1);
+    background: var(--accent-soft);
+    color: var(--accent-ink);
 }
 
 .setup-info:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: var(--focus-ring);
     outline-offset: 2px;
 }
 
 .setup-popup {
+    animation: contentEnter 160ms var(--ease-out);
     position: fixed;
     z-index: 1200;
     box-sizing: border-box;
@@ -187,11 +127,11 @@
     overflow: auto;
     padding: 0.85rem 1rem;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--radius-panel);
     background: var(--bg-primary);
     box-shadow: var(--shadow-lg);
     color: var(--text-primary);
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     line-height: 1.45;
 }
 
@@ -217,125 +157,41 @@
     overflow-wrap: anywhere;
 }
 
-.rank-1 td {
-    background: color-mix(in srgb, var(--primary) 10%, transparent);
-}
-.rank-1 .rank-col {
-    color: var(--primary);
-    font-size: 1.2rem;
-}
 
 .leaderboard-loading {
     display: flex;
     justify-content: center;
-    align-items: center;
-    height: 100%;
-    color: var(--text-2);
+    padding: 32px;
+    color: var(--text-muted);
 }
-
-.leaderboard-close-btn {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 0.5rem;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    color: var(--text-2);
-    transition: background-color 0.2s, color 0.2s;
-}
-
-.leaderboard-close-btn:hover {
-    background-color: var(--surface-3);
-    color: var(--text-1);
-}
-
-@media (max-width: 768px) {
-    .leaderboard-container {
-        padding: 1rem 0.75rem;
-    }
-
-    .leaderboard-header h1 {
-        font-size: 1.5rem;
-    }
-
-    .table-wrapper {
-        background: transparent;
-        border: none;
-        border-radius: 0;
-        overflow: visible;
-    }
-
-    .leaderboard-table,
-    .leaderboard-table thead,
-    .leaderboard-table tbody,
-    .leaderboard-table tr,
-    .leaderboard-table th,
-    .leaderboard-table td {
-        display: block;
-        width: 100%;
-        box-sizing: border-box;
-    }
-
-    .leaderboard-table thead {
-        display: none;
-    }
-
+@media (min-width: 769px) and (max-width: 980px), (max-width: 680px) {
+    .leaderboard-header { gap: 8px; margin-bottom: 18px; }
+    .table-wrapper { border: none; border-radius: 0; }
+    .leaderboard-table, .leaderboard-table tbody { display: block; }
+    .leaderboard-table thead { display: none; }
     .leaderboard-table tr {
-        background: var(--surface-2);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 0.75rem 1rem;
-        margin-bottom: 0.5rem;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-panel);
+        padding: 14px;
+        margin-bottom: 10px;
     }
-
-    .leaderboard-table td {
-        padding: 0.25rem 0;
-        border-bottom: none;
-        text-align: left;
-        font-size: 0.85rem;
-    }
-
-    .leaderboard-table td::before {
+    .leaderboard-table .rank-1 { border-color: var(--accent-border); }
+    .leaderboard-table td { display: block; padding: 0; }
+    .leaderboard-table .rank-col { grid-row: 1; grid-column: 1; align-self: center; }
+    .leaderboard-table td:nth-child(2) { grid-row: 1; grid-column: 1 / -1; margin-left: 32px; }
+    .leaderboard-table td:nth-child(n+3) { text-align: left; font-weight: 600; }
+    .leaderboard-table td:nth-child(n+3)::before {
+        display: block;
         content: attr(data-label);
-        font-weight: 600;
-        color: var(--text-2);
-        font-size: 0.7rem;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-right: 0.4rem;
+        color: var(--text-muted);
+        font-size: var(--font-caption);
+        font-weight: 400;
+        margin-bottom: 2px;
     }
-
-    /* Rank gets prominent treatment — full-width header line, no inline label. */
-    .leaderboard-table td.rank-col {
-        font-size: 1rem;
-        font-weight: bold;
-        margin-bottom: 0.25rem;
-    }
-    .leaderboard-table td.rank-col::before {
-        display: none;
-    }
-
-    /* Model name (second cell): also more prominent, no inline label. */
-    .leaderboard-table td:nth-child(2) {
-        margin-bottom: 0.4rem;
-    }
-    .leaderboard-table td:nth-child(2)::before {
-        display: none;
-    }
-
-    .setup-name {
-        font-size: 0.95rem;
-    }
-
-    /* Hover state on touch is meaningless and looks broken — disable. */
-    .leaderboard-table tbody tr:hover {
-        background: var(--surface-2);
-    }
+    .setup-participant { flex-wrap: nowrap; justify-content: space-between; gap: 4px; }
+    .setup-info { margin-inline: -3px; }
+    .empty-row { grid-column: 1 / -1; }
 }

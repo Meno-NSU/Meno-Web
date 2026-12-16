@@ -8,38 +8,23 @@
 .feedback-thumbs {
     display: flex;
     align-items: center;
-    gap: 0.15rem;
+    gap: 2px;
 }
 
 .feedback-btn {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 0.4rem;
+    width: var(--action-size, 32px);
+    height: var(--action-size, 32px);
+    border-radius: var(--radius-action);
     color: var(--text-tertiary);
-    transition: all 0.15s ease;
+    transition: color var(--icon-response), background-color var(--icon-response), transform var(--icon-press) var(--ease-out);
 }
 
 .feedback-btn:hover {
     background-color: var(--bg-tertiary);
     color: var(--text-primary);
-}
-
-.feedback-btn:active {
-    transform: scale(0.85);
-}
-
-/* Little pop when a thumb lands. */
-.feedback-btn.active svg {
-    animation: thumbPop 0.25s ease;
-}
-
-@keyframes thumbPop {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.3); }
-    100% { transform: scale(1); }
 }
 
 /* Semantic accents (NSU brand book): green thumb-up, red thumb-down. */
@@ -58,16 +43,16 @@
     cursor: default;
 }
 
-/* The chosen thumb shows at once; until the server has it, it pulses softly (after the pop). */
+/* The chosen thumb shows at once; until the server has it, gently dim the icon. */
 .feedback-btn.active.saving svg {
     animation:
-        thumbPop 0.25s ease,
-        thumbSaving 0.9s ease-in-out 0.25s infinite alternate;
+        iconSettle var(--icon-response) var(--ease-out),
+        thumbSaving 1.2s ease-in-out var(--icon-response) infinite alternate;
 }
 
 @keyframes thumbSaving {
     from { opacity: 1; }
-    to { opacity: 0.35; }
+    to { opacity: .65; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -82,11 +67,11 @@
     margin-left: 0.35rem;
     padding: 0 0.2rem;
     vertical-align: top;
-    border-radius: 0.3rem;
+    border-radius: var(--radius-xs);
     font-size: inherit;
     font-weight: 500;
     line-height: inherit;
-    color: var(--accent-primary);
+    color: var(--link);
     transition: background-color 0.15s ease;
 }
 
@@ -100,13 +85,15 @@
 }
 
 .feedback-comment-row {
+    position: relative;
+    margin-top: 6px;
     display: flex;
     align-items: flex-end;
     gap: 0.3rem;
     /* Its own line under the thumbs, never squeezed beside them. */
     flex: 1 1 100%;
     min-width: 0;
-    max-width: 640px;
+    max-width: 100%;
     width: 100%;
     animation: feedbackRowIn 0.18s ease;
 }
@@ -127,12 +114,12 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 2px;
 }
 
 .feedback-comment-counter {
     align-self: flex-end;
-    font-size: 0.7rem;
+    font-size: var(--font-caption);
     color: var(--text-secondary);
 }
 
@@ -148,43 +135,50 @@
     background: var(--bg-secondary);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    border-radius: 0.4rem;
-    padding: 0.3rem 0.6rem;
-    font-size: 0.8rem;
+    border-radius: calc(var(--radius-action) + 6px);
+    min-height: calc(var(--action-size) + 12px);
+    padding: 12px calc(var(--action-size, 32px) + 16px) 12px 14px;
+    font-size: 1rem;
     font-family: inherit;
     outline: none;
     transition: border-color 0.15s ease;
 }
 
 .feedback-comment-input:focus {
-    border-color: var(--accent-primary);
+    border-color: var(--accent-ink);
 }
 
 .feedback-comment-send {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    background: var(--primary);
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 0.4rem;
-    color: var(--text-secondary);
-    transition: all 0.15s ease;
+    width: var(--action-size, 32px);
+    height: var(--action-size, 32px);
+    border-radius: var(--radius-action);
+    color: var(--accent-text);
+    transition: color 150ms, background-color 150ms, box-shadow var(--icon-response), transform var(--icon-press) var(--ease-out);
     flex-shrink: 0;
 }
 
-.feedback-comment-send:hover:not(:disabled) {
-    background-color: var(--bg-tertiary);
-    color: var(--accent-primary);
+@media (hover: hover) {
+    .feedback-comment-send:enabled:hover { box-shadow: var(--shadow-md); }
 }
 
+.feedback-comment-row:has(.feedback-comment-counter) .feedback-comment-send { bottom: 28px; }
 .feedback-comment-send:disabled {
-    opacity: 0.45;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    opacity: .8;
     cursor: default;
 }
 
 .feedback-comment-send[aria-busy='true'] {
     opacity: 1;
-    color: var(--accent-primary);
+    color: var(--link);
 }
 
 /* iOS Safari zooms the page in when a field under 16px gets focus (and then the

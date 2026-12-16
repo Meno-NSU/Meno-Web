@@ -1,35 +1,28 @@
 .sidebar {
-    width: 260px;
+    width: var(--sidebar-width);
     height: 100vh;
     height: 100dvh;
     background-color: var(--sidebar-bg);
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
-    transition: width 0.3s ease;
+    transition: margin-left 230ms var(--ease-out), visibility 0s;
     flex-shrink: 0;
     overflow: hidden;
-    /* The sidebar unmounts when closed, so opening = mounting: slide it in. */
-    animation: sidebarIn 0.22s ease;
 }
 
-@keyframes sidebarIn {
-    from {
-        opacity: 0;
-        transform: translateX(-16px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.sidebar[aria-hidden=true] {
+    margin-left: calc(-1 * var(--sidebar-width));
+    visibility: hidden;
+    transition-delay: 0s, 230ms;
 }
 
 .sidebar-header {
     /* Same height as .settings-bar so the logo and the collapse button sit on
-       one line with the topbar icons (both rows center at ~29.5px). */
-    height: 60px;
+       one line with the topbar icons. */
+    height: var(--header-height);
     flex-shrink: 0;
-    padding: 0 1rem;
+    padding: 0 12px 0 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -42,7 +35,7 @@
     width: auto;
     /* The wordmark letters live in the lower ~63% of the SVG (the top third is
        just the robot's antenna). At 25px the letters' ink (~15.8px) matches
-       the real ink height of the sidebar's lucide icons. Lift the image so the
+       the real ink height of the sidebar controls. Lift the image so the
        LETTERS — not the full SVG box — sit centered in the header row, giving
        equal space above and below the text. -4.6px = (0.685 − 0.5) × 25px. */
     transform: translateY(-4.6px);
@@ -57,28 +50,22 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 0.5rem;
+    width: var(--control-height);
+    height: var(--control-height);
+    border-radius: var(--radius-control);
     color: var(--text-secondary);
-    transition: all 0.2s;
+    transition: color var(--icon-response), background-color var(--icon-response), transform var(--icon-press) var(--ease-out);
 }
 
 .sidebar-toggle-btn.collapsed {
     position: absolute;
     /* Vertically centered against the 60px settings bar: (60 - 36) / 2. */
-    top: 12px;
+    top: calc((var(--header-height) - var(--control-height)) / 2);
     left: 1rem;
     z-index: 50;
     background-color: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-sm);
-    animation: collapsedBtnIn 0.25s ease;
-}
 
-@keyframes collapsedBtnIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    animation: surfaceFade 150ms 90ms both;
 }
 
 .sidebar-toggle-btn:hover {
@@ -93,48 +80,35 @@
 .new-chat-btn {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    /* Neutral site gray, not the cyan accent — sits below the logo as a
-       quiet secondary action. */
-    background-color: var(--bg-tertiary);
+    gap: 10px;
+    background: var(--bg-primary);
     color: var(--text-primary);
-    margin: 0 1rem 0.25rem;
-    padding: 0.75rem 1.25rem;
-    height: 46px;
-    border-radius: 12px;
-    font-weight: 600;
-    font-size: 1rem;
+    margin: 6px 12px;
+    padding-inline: 11px;
+    min-height: var(--row-height);
+    border-radius: var(--radius-md);
+    font-weight: 500;
+    font-size: var(--font-ui);
     border: 1px solid var(--border-color);
-    transition: transform 0.2s ease, background-color 0.2s ease;
-    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: transform 150ms, background-color 150ms;
 }
-
-.new-chat-btn:hover {
-    background-color: var(--sidebar-hover);
-}
-
-.new-chat-btn:active {
-    transform: scale(0.98);
-}
+.new-chat-btn:hover { background-color: var(--bg-tertiary); }
+.new-chat-btn:active { transform: scale(.985); }
 
 .sidebar-content {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem;
-    /* Column flex so the guest notice can center itself in the free space
-       below the chat list via auto vertical margins. */
+    padding: 18px 12px 12px;
     display: flex;
     flex-direction: column;
 }
-
 .sidebar-section-title {
-    font-size: 0.75rem;
-    text-transform: uppercase;
-    color: var(--text-tertiary);
-    font-weight: 600;
-    margin-bottom: 0.75rem;
-    padding: 0 0.5rem;
+    font-size: var(--font-small);
+    line-height: 1.5;
+    color: var(--text-muted);
+    font-weight: 500;
+    padding: 0 12px 6px;
 }
 
 .chat-list {
@@ -147,15 +121,17 @@
 .chat-list-item {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
+    gap: 4px;
+    min-height: var(--row-height);
+    padding: 0 6px 0 12px;
+    border-radius: var(--radius-md);
     color: var(--text-secondary);
     cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
     position: relative;
     overflow: hidden;
 }
+.chat-list-item:has(:focus-visible) { outline: var(--focus-ring); outline-offset: -2px; }
 
 .chat-list-item:hover {
     background-color: var(--sidebar-hover);
@@ -168,50 +144,33 @@
     font-weight: 500;
 }
 
-/* Generating state gradient animation for sidebar items */
-@keyframes sidebarShimmer {
-    0% { background-position: -200% center; }
-    100% { background-position: 200% center; }
+.chat-list-item.active .chat-icon { color: var(--primary); }
+.chat-list-item .chat-icon.chat-generating {
+    color: var(--primary);
 }
 
-.chat-list-item.generating::before {
-    content: '';
+.chat-select {
+    display: flex;
+    text-align: left;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    font-weight: inherit;
+    line-height: 1.5;
+}
+.chat-select::after {
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(156, 163, 175, 0.15) 20%,
-        rgba(156, 163, 175, 0.3) 50%,
-        rgba(156, 163, 175, 0.15) 80%,
-        transparent 100%
-    );
-    background-size: 200% 100%;
-    animation: sidebarShimmer 2.5s infinite linear;
-    pointer-events: none;
-    z-index: 0;
+    inset: 0;
+    content: "";
 }
-
-.chat-list-item.generating > * {
-    position: relative;
-    z-index: 1;
+.delete-chat-btn { position: relative; }
+@media (pointer: coarse) {
+    .chat-list-item .delete-chat-btn { width: 40px; height: 40px; border-radius: var(--radius-control); }
 }
-
-[data-theme='dark'] .chat-list-item.generating::before {
-    background: linear-gradient(
-        90deg,
-        transparent 0%,
-        rgba(156, 163, 175, 0.05) 20%,
-        rgba(156, 163, 175, 0.15) 50%,
-        rgba(156, 163, 175, 0.05) 80%,
-        transparent 100%
-    );
-    background-size: 200% 100%;
+@media (hover: none) {
+    .chat-list-item .delete-chat-btn { opacity: 1; }
 }
-
 
 .chat-icon {
     flex-shrink: 0;
@@ -221,7 +180,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    font-size: 0.875rem;
+    font-size: var(--font-ui);
     flex: 1;
 }
 
@@ -229,13 +188,16 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.2rem;
-    border-radius: 4px;
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
     color: var(--text-tertiary);
     opacity: 0;
     transition: opacity 0.2s, background-color 0.2s, color 0.2s;
 }
 
+.chat-list-item:focus-within .delete-chat-btn,
 .chat-list-item:hover .delete-chat-btn {
     opacity: 1;
 }
@@ -249,18 +211,19 @@
     padding: 0.5rem;
     font-size: 0.875rem;
     color: var(--text-tertiary);
-    text-align: center;
+    text-align: left;
+    padding-inline: 12px;
 }
 
 /* Quiet caption: same size as the placeholder but a tier dimmer, floated to
    the vertical middle of the leftover space via the auto margins. */
 .sidebar-guest-notice {
-    padding: 0.5rem;
-    font-size: 0.875rem;
+    padding: 20px 12px 4px;
+    font-size: var(--font-small);
     line-height: 1.5;
-    color: var(--text-quaternary);
+    color: var(--text-muted);
     text-align: left;
-    margin: auto 0;
+    margin: auto 0 0;
 }
 
 /* Backdrop: hidden by default; visible only when sidebar is open at mobile widths. */
@@ -275,32 +238,34 @@
 
 /* Settings entry pinned to the very bottom of the rail (both layouts). */
 .sidebar-footer {
-    padding: 0.4rem 0.6rem 0.6rem;
+    padding: 10px 12px;
     border-top: 1px solid var(--border-color);
 }
-
-.sidebar-settings-btn {
+.sidebar-settings-btn, .sidebar-action-btn {
     display: flex;
     align-items: center;
+    gap: 10px;
+    min-height: var(--row-height);
     width: 100%;
-    padding: 0.4rem 0.25rem;
-    font-size: 0.8rem;
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-ui);
     color: var(--text-secondary);
-    background: none;
-    border: none;
-    cursor: pointer;
-    transition: color 0.15s ease;
+    text-align: left;
+    transition: color 150ms, background-color 150ms;
 }
-
-.sidebar-settings-btn:hover {
+.sidebar-settings-btn:hover, .sidebar-action-btn:hover {
+    background: var(--sidebar-hover);
     color: var(--text-primary);
 }
 
-/* Light theme only: a whisper of green-gray so the rail isn't sterile.
-   Dark keeps its plain --sidebar-bg. */
-[data-theme='light'] .sidebar {
-    background: linear-gradient(180deg, #f7f9fa, #f5f8f5);
+.sidebar-action-btn[aria-current=page] {
+    background: var(--sidebar-active);
+    color: var(--accent-ink);
+    font-weight: 500;
 }
+.sidebar-action-btn[aria-current=page] .sidebar-action-icon,
+.sidebar-action-btn.arena.active .sidebar-action-icon { color: var(--primary); }
 
 @media (max-width: 768px) {
     .sidebar {
@@ -309,41 +274,38 @@
         left: 0;
         height: 100vh;
         height: 100dvh;
-        width: 80vw;
+        width: min(88vw, 320px);
         max-width: 320px;
         z-index: 60;
         box-shadow: 4px 0 12px rgba(0, 0, 0, 0.2);
-        /* Overlay drawer: a fuller slide reads better than the desktop nudge. */
-        animation: sidebarDrawerIn 0.25s ease;
+        transition: transform 230ms var(--ease-out), visibility 0s;
     }
 
     .app-container[data-visual-viewport] .sidebar {
         height: var(--chat-viewport-height);
     }
 
-    @keyframes sidebarDrawerIn {
-        from {
-            transform: translateX(-60%);
-            opacity: 0.4;
-        }
-        to {
-            transform: none;
-            opacity: 1;
-        }
+    .sidebar[aria-hidden=true] {
+        margin-left: 0;
+        transform: translateX(-105%);
+        transition-delay: 0s, 230ms;
     }
 
     .sidebar-backdrop {
         display: block;
         position: fixed;
         inset: 0;
-        background: rgba(0, 0, 0, 0.4);
+        background: rgba(0, 0, 0, 0.36);
         z-index: 55;
-        animation: fadeIn 0.2s ease;
+        opacity: 0;
+        visibility: hidden;
+        transition: opacity 190ms ease, visibility 0s 190ms;
     }
 
-    @keyframes fadeIn {
-        from { opacity: 0; }
-        to { opacity: 1; }
+    .sidebar-backdrop[data-open=true] {
+        opacity: 1;
+        visibility: visible;
+        transition-delay: 0s;
     }
 
     /* On mobile the in-flow collapsed toggle (top-left absolute button) is
@@ -359,57 +321,29 @@
         display: none;
     }
 
+    .sidebar { overflow-y: auto; }
+    .sidebar-content { min-height: 9rem; padding-top: 6px; }
+
     /* The action panel moves into the sidebar overlay on mobile. */
     .sidebar-actions {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        padding: 0.75rem;
+        gap: 0;
+        padding: 8px 12px;
         border-top: 1px solid var(--border-color);
         flex-shrink: 0;
     }
 
-    .sidebar-action-btn {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        padding: 0.6rem 0.75rem;
-        border-radius: 0.5rem;
-        background: transparent;
-        border: none;
-        color: var(--text-secondary);
-        font-size: 0.95rem;
-        font-weight: 500;
-        cursor: pointer;
-        text-align: left;
-        transition: background-color 0.15s, color 0.15s;
-    }
+    .sidebar-action-icon { display: inline-flex; justify-content: center; width: 20px; flex-shrink: 0; }
+    .sidebar-action-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .sidebar-settings-btn, .sidebar-action-btn { font-size: .9375rem; }
+    .sidebar-footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+}
 
-    .sidebar-action-btn:hover,
-    .sidebar-action-btn:active {
-        background-color: var(--sidebar-hover);
-        color: var(--text-primary);
-    }
-
-    .sidebar-action-btn.active {
-        background-color: var(--bg-tertiary);
-        color: var(--primary);
-    }
-
-    .sidebar-action-btn.arena.active {
-        background-color: var(--primary);
-        color: var(--accent-text, #fff);
-    }
-
-    .sidebar-action-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 28px;
-        flex-shrink: 0;
-    }
-
-    .sidebar-action-label {
-        flex: 1;
+@media (hover: hover) {
+    .chat-list-item:not(:hover):not(:focus-within) .delete-chat-btn {
+        position: absolute;
+        right: 6px;
+        pointer-events: none;
     }
 }

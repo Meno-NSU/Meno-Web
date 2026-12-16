@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { X } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
+import DialogSurface from './DialogSurface.jsx';
 import './ConsentModal.css';
 
 // Consent gate. «Продолжить» grants the improvement/analysis opt-in
@@ -22,24 +23,19 @@ export default function ConsentModal({ onContinue, onDefer, dismissible = false 
 
     return (
         <div
-            className="consent-modal-overlay"
+            className="consent-modal-overlay dialog-overlay"
             onMouseDown={dismissible ? (e) => { if (e.target === e.currentTarget) onDefer(); } : undefined}
         >
-            <div
-                className="consent-modal-card"
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('consentModalTitle')}
-            >
+            <DialogSurface className="consent-modal-card" label={t('consentModalTitle')}>
                 {dismissible && (
                     <button
                         type="button"
-                        className="btn-icon consent-modal-close"
+                        className="btn-icon consent-modal-close dialog-close"
                         onClick={onDefer}
                         title={t('authClose')}
                         aria-label={t('authClose')}
                     >
-                        <X size={18} />
+                        <X size={20} />
                     </button>
                 )}
                 <h2 className="consent-modal-title">{t('consentModalTitle')}</h2>
@@ -71,13 +67,13 @@ export default function ConsentModal({ onContinue, onDefer, dismissible = false 
                     </button>
                     <button
                         type="button"
-                        className="consent-modal-continue"
+                        className="consent-modal-continue dialog-action"
                         onClick={onContinue}
                     >
                         {t('consentModalContinue')}
                     </button>
                 </div>
-            </div>
+            </DialogSurface>
         </div>
     );
 }

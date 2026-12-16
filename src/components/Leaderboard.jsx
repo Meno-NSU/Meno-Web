@@ -126,13 +126,13 @@ function ArenaTable({ data }) {
                         <td className="rank-col" data-label={t('arenaRank')}>#{i + 1}</td>
                         <td data-label={t('arenaSetup')}>
                             <div className="setup-participant">
-                                <span className="setup-name">{[participant.label, participant.model].filter(Boolean).join(' · ')}</span>
+                                <span className="setup-name">{[participant.label, participant.model].filter(Boolean).join('\u00a0· ')}</span>
                                 {(participant.releaseDate || participant.corpus || participant.unknownRaguVersion) && (
                                     <ParticipantInfo participant={participant} />
                                 )}
                             </div>
                         </td>
-                        <td className="elo-col" data-label={t('arenaEloRating')} style={{fontWeight: 'bold', color: 'var(--primary)'}}>{row.elo}</td>
+                        <td className="elo-col" data-label={t('arenaEloRating')}>{row.elo}</td>
                         <td data-label={t('arenaWinRate')}>{row.win_rate}%</td>
                         <td data-label={t('arenaMatches')}>{row.matches}</td>
                     </tr>
@@ -172,7 +172,7 @@ function ContributorsTable({ data }) {
                         <td data-label={t('contribQuestions')}>{row.questions}</td>
                         <td data-label={t('contribVotes')}>{row.votes}</td>
                         <td data-label={t('contribFeedback')}>{row.feedback}</td>
-                        <td className="elo-col" data-label={t('contribTotal')} style={{fontWeight: 'bold', color: 'var(--primary)'}}>{row.total}</td>
+                        <td className="elo-col" data-label={t('contribTotal')}>{row.total}</td>
                     </tr>
                 ))}
                 {data.length === 0 && (
@@ -232,19 +232,19 @@ export default function Leaderboard({ onClose }) {
 
     return (
         <div className="leaderboard-container">
-            {onClose && (
-                <button
-                    className="leaderboard-close-btn"
-                    onClick={onClose}
-                    title={t('closeLeaderboard')}
-                    aria-label={t('closeLeaderboard')}
-                >
-                    <X size={20} />
-                </button>
-            )}
             <div className="leaderboard-header">
-                {isContrib ? <Users size={48} className="trophy-icon" /> : <Trophy size={48} className="trophy-icon" />}
+                {isContrib ? <Users size={28} className="trophy-icon" /> : <Trophy size={28} className="trophy-icon" />}
                 <h1>{isContrib ? t('contribLeaderboardTitle') : t('arenaLeaderboardTitle')}</h1>
+                {onClose && (
+                    <button
+                        className="leaderboard-close-btn"
+                        onClick={onClose}
+                        title={t('closeLeaderboard')}
+                        aria-label={t('closeLeaderboard')}
+                    >
+                        <X size={20} />
+                    </button>
+                )}
                 <p>{isContrib ? t('contribLeaderboardDesc') : t('arenaLeaderboardDesc')}</p>
             </div>
 

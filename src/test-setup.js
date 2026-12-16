@@ -17,6 +17,15 @@ if (typeof localStorage === 'undefined' || typeof localStorage.getItem !== 'func
     });
 }
 
+// jsdom has the dialog element but no native top layer.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function () {
+        this.open = true;
+        this.querySelector('button')?.focus();
+    };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
+
 // @testing-library/react auto-cleanup relies on afterEach being globally
 // available.  With globals:false we wire it up manually.
 import { afterEach } from 'vitest';

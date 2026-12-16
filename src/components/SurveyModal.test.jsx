@@ -13,7 +13,7 @@ function deferred() {
     return { promise, resolve, reject };
 }
 
-const THANKS = 'Спасибо, что помогаете сделать Менона лучше!';
+const THANKS = 'Спасибо за отзыв!';
 const yesBtn = () => screen.getByText(/^да$|^yes$/i, { selector: '.survey-answer' });
 
 describe('SurveyModal', () => {
@@ -74,6 +74,24 @@ describe('SurveyModal confirmation', () => {
         expect(document.querySelector('.survey-answer')).toBeNull();
         expect(onClose).not.toHaveBeenCalled();
 
+        act(() => { vi.advanceTimersByTime(999); });
+        expect(onClose).not.toHaveBeenCalled();
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(onClose).toHaveBeenCalledTimes(1);
+        expect(onSkip).not.toHaveBeenCalled();
+    });
+
+    it('closes on a backdrop click without overwriting a confirmed answer with a skip', async () => {
+        vi.useFakeTimers();
+        const onClose = vi.fn();
+        const onSkip = vi.fn();
+        const { container, unmount } = renderSurvey({ onClose, onSkip });
+        await act(async () => { fireEvent.click(yesBtn()); });
+        fireEvent.click(screen.getByText(THANKS));
+        expect(onClose).not.toHaveBeenCalled();
+        fireEvent.click(container.querySelector('.survey-overlay'));
+        expect(onClose).toHaveBeenCalledTimes(1);
+        unmount();
         act(() => { vi.advanceTimersByTime(SURVEY_THANKS_MS); });
         expect(onClose).toHaveBeenCalledTimes(1);
         expect(onSkip).not.toHaveBeenCalled();

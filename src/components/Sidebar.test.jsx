@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import Sidebar from './Sidebar.jsx';
 
 const baseProps = {
@@ -57,5 +57,50 @@ describe('Sidebar history load failure', () => {
         />);
         expect(screen.getByText('Чат 1')).toBeTruthy();
         expect(screen.queryByText(/не удалось загрузить историю/i)).toBeNull();
+    });
+});
+
+describe('Current view and active generation', () => {
+    const withChat = { ...baseProps, activeChatId: 'one', chats: [{ id: 'one', title: 'Программы' }] };
+
+    it('keeps the right chat selected for deletion and cancels safely on backdrop click', () => {
+        const chats = [...withChat.chats, { id: 'two', title: 'Общежитие' }];
+        const onDeleteChat = vi.fn();
+        const props = { ...withChat, chats, onDeleteChat };
+        const { container, rerender } = render(<Sidebar {...props} />);
+        const button = container.querySelectorAll('.delete-chat-btn')[1];
+        fireEvent.click(button);
+        const dialog = screen.getByRole('dialog', { name: 'Удалить чат?' });
+        expect(dialog.textContent).toContain('Общежитие');
+        expect(document.activeElement).toBe(dialog.querySelector('.confirm-cancel'));
+        fireEvent.click(dialog);
+        expect(onDeleteChat).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+        fireEvent.click(button);
+        rerender(<Sidebar {...props} chats={[...chats].reverse()} />);
+        fireEvent.click(container.querySelector('.confirm-delete'));
+        expect(onDeleteChat).toHaveBeenCalledTimes(1);
+        expect(onDeleteChat).toHaveBeenCalledWith('two');
+    });
+
+    it('highlights only the current destination, including when returning from the leaderboard', () => {
+        const { container, rerender } = render(<Sidebar {...withChat} />);
+        const current = () => [...container.querySelectorAll('[aria-current]')];
+        const chat = container.querySelector('.chat-select');
+        expect(current()).toEqual([chat]);
+        rerender(<Sidebar {...withChat} currentView="leaderboard" />);
+        expect(current()).toEqual([container.querySelector('.sidebar-action-btn.active')]);
+        expect(container.querySelector('.chat-list-item.active')).toBeNull();
+        rerender(<Sidebar {...withChat} />);
+        expect(current()).toEqual([chat]);
+    });
+
+    it('confines generation feedback to the icon and keeps the title stable', () => {
+        const { container, rerender } = render(<Sidebar {...withChat} generatingChats={new Set(['one'])} />);
+        const title = container.querySelector('.chat-title');
+        expect(container.querySelector('.chat-icon.chat-generating')).not.toBeNull();
+        rerender(<Sidebar {...withChat} />);
+        expect(container.querySelector('.chat-generating')).toBeNull();
+        expect(container.querySelector('.chat-title')).toBe(title);
     });
 });

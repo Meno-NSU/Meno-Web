@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ThumbsUp, ThumbsDown, ThumbsUpFill, ThumbsDownFill, SendHorizontal, Loader } from './icons.jsx';
+import { ThumbsUp, ThumbsDown, ThumbsUpFill, ThumbsDownFill, Send, Loader } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import { clearFeedback, submitFeedback } from '../services/api.js';
 import { clickThumb, feedbackEntry, listenFeedback, retrySave, sendComment, watchFeedback } from '../services/feedbackSync.js';
@@ -106,9 +106,24 @@ export default function MessageFeedback({ message, chatId, setChats }) {
         setThanks(false);
     };
 
+    // Only a deliberate click should move the list. Restoring saved feedback
+    // when a chat opens must not scroll back to an earlier answer.
+    const revealEditor = () => {
+        requestAnimationFrame(() => {
+            const editor = textareaRef.current;
+            const list = editor?.closest('.chat-messages');
+            if (!list) return;
+            const footer = editor.closest('.message-footer');
+            const target = footer && footer.offsetHeight < list.clientHeight ? footer : editor;
+            const hidden = target.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom;
+            if (hidden > -12) list.scrollBy({ top: hidden + 12 });
+        });
+    };
+
     const handleThumb = (value) => {
         startOver();
         clickThumb(entry, value, io);
+        revealEditor();
     };
 
     const handleSendComment = () => {
@@ -135,7 +150,7 @@ export default function MessageFeedback({ message, chatId, setChats }) {
                     aria-pressed={active}
                     type="button"
                 >
-                    <Icon size={14} />
+                    <Icon size={18} />
                 </button>
             </Tooltip>
         );
@@ -156,9 +171,10 @@ export default function MessageFeedback({ message, chatId, setChats }) {
                         <textarea
                             ref={textareaRef}
                             className="feedback-comment-input"
-                            rows={3}
+                            rows={2}
                             maxLength={COMMENT_MAX_LENGTH}
                             placeholder={t('feedbackCommentPlaceholder')}
+                            aria-label={t('feedbackCommentPlaceholder')}
                             value={commentDraft}
                             onChange={(e) => setCommentDraft(e.target.value)}
                             onKeyDown={(e) => {
@@ -189,7 +205,7 @@ export default function MessageFeedback({ message, chatId, setChats }) {
                         aria-busy={commentInFlight || undefined}
                         type="button"
                     >
-                        {commentInFlight ? <Loader size={14} className="feedback-spinner" /> : <SendHorizontal size={14} />}
+                        {commentInFlight ? <Loader size={14} className="feedback-spinner" /> : <Send size={18} />}
                     </button>
                 </div>
             )}
@@ -205,6 +221,7 @@ export default function MessageFeedback({ message, chatId, setChats }) {
                         onClick={() => {
                             setCommentDraft(feedback.comment || '');
                             setEditingComment(true);
+                            revealEditor();
                         }}
                     >
                         {t('feedbackCommentEdit')}

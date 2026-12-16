@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun } from './icons.jsx';
+import { ArrowLeft, Moon, Sun } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import LegalDocumentView from './LegalDocumentView.jsx';
 import './LegalPage.css';
@@ -25,12 +25,12 @@ export default function LegalPage({ kind }) {
                     <img src="/menon-logo.svg" alt="Менон" className="legal-page-logo" />
                 </Link>
                 <div className="legal-page-header-actions">
-                    <Link className="legal-page-back" to="/">{t('legalBackToApp')}</Link>
+                    <Link className="legal-page-back" to="/"><ArrowLeft size={16} />{t('legalBackToApp')}</Link>
                     <button
                         type="button"
                         className="btn-icon legal-page-theme"
                         onClick={() => setTheme((v) => (v === 'light' ? 'dark' : 'light'))}
-                        aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+                        aria-label={t('themeToggleAria')}
                     >
                         {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
                     </button>

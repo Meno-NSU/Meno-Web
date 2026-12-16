@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
-import { X, ArrowCircleLeft, ChevronRight, ExternalLink } from './icons.jsx';
+import { useEffect, useRef, useState } from 'react';
+import { X, ArrowLeft, ChevronRight, ExternalLink } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
+import ConfirmDialog from './ConfirmDialog.jsx';
+import DialogSurface from './DialogSurface.jsx';
 import './SettingsModal.css';
 
 const DOC_LINKS = [
@@ -26,60 +28,72 @@ export default function SettingsModal({
     onDeleteData,
 }) {
     const { t } = useTranslation();
+    const dataButton = useRef(null);
     const [view, setView] = useState('menu');
-    const [confirmingClear, setConfirmingClear] = useState(false);
-    const [confirmingServerHistory, setConfirmingServerHistory] = useState(false);
-    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [confirming, setConfirming] = useState(null);
 
-    // Every (re)open starts on the menu with no confirmations pending. Adjusting
-    // state during render on a prop change is the React-recommended pattern — no
-    // set-state-in-effect round-trip.
+    // Never carry a pending deletion into a new session or another identity.
     const [wasOpen, setWasOpen] = useState(isOpen);
-    if (isOpen !== wasOpen) {
+    const [wasAuthenticated, setWasAuthenticated] = useState(isAuthenticated);
+    if (isOpen !== wasOpen || isAuthenticated !== wasAuthenticated) {
+        if (isOpen !== wasOpen) setView('menu');
         setWasOpen(isOpen);
-        if (isOpen) {
-            setView('menu');
-            setConfirmingClear(false);
-            setConfirmingServerHistory(false);
-            setConfirmingDelete(false);
-        }
+        setWasAuthenticated(isAuthenticated);
+        setConfirming(null);
     }
 
     useEffect(() => {
-        if (!isOpen) return undefined;
+        if (!isOpen || confirming) return undefined;
         const onKeyDown = (e) => { if (e.key === 'Escape') onClose(); };
         document.addEventListener('keydown', onKeyDown);
         return () => document.removeEventListener('keydown', onKeyDown);
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, confirming]);
 
     if (!isOpen) return null;
 
     const onData = view === 'data';
+    const actions = [
+        !isAuthenticated && {
+            key: 'clear', label: t('privacyClearLabel'), hint: t('privacyClearHint'),
+            button: t('privacyClearButton'), title: t('privacyClearTitle'),
+            body: t('privacyClearBody'), run: onClearHistory,
+        },
+        {
+            key: 'history', label: t('privacyServerHistoryLabel'), hint: t('privacyServerHistoryHint'),
+            button: t('privacyServerHistoryButton'), title: t('privacyServerHistoryTitle'),
+            body: t(isAuthenticated ? 'privacyServerHistoryBody' : 'privacyGuestHistoryBody'),
+            run: onDeleteServerHistory,
+        },
+        {
+            key: 'delete', label: t('privacyDeleteLabel'), hint: t('privacyDeleteHint'),
+            button: t('privacyDeleteButton'), title: t('privacyDeleteTitle'),
+            body: t(isAuthenticated ? 'privacyDeleteBody' : 'privacyGuestDeleteBody') + ' ' + t('privacyConsentRetained'),
+            confirm: t('privacyDeleteConfirm'), run: onDeleteData,
+        },
+    ].filter(Boolean);
+    const pending = actions.find(action => action.key === confirming);
 
     return (
         <div
-            className="settings-overlay"
-            onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+            className="settings-overlay dialog-overlay"
+            onMouseDown={(e) => { if (!pending && e.target === e.currentTarget) onClose(); }}
         >
-            <div
-                className="settings-card"
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('settingsTitle')}
-            >
-                <div className="settings-header">
-                    {onData ? (
+            <DialogSurface className="settings-card" label={t('settingsTitle')}>
+                <div className="settings-header dialog-header">
+                    {onData && (
                         <button
                             type="button"
+                            autoFocus
                             className="btn-icon settings-back"
-                            onClick={() => setView('menu')}
+                            onClick={() => {
+                                setView('menu');
+                                requestAnimationFrame(() => dataButton.current?.focus());
+                            }}
                             title={t('settingsBack')}
                             aria-label={t('settingsBack')}
                         >
-                            <ArrowCircleLeft size={20} />
+                            <ArrowLeft size={20} />
                         </button>
-                    ) : (
-                        <span className="settings-header-spacer" aria-hidden="true" />
                     )}
                     <h2 className="settings-title">{onData ? t('privacySettingsEntry') : t('settingsTitle')}</h2>
                     <button
@@ -94,7 +108,7 @@ export default function SettingsModal({
                 </div>
 
                 {onData ? (
-                    <div className="settings-body">
+                    <div key={view} className="settings-body">
                         <label className="settings-row">
                             <span className="settings-row-text">
                                 <span className="settings-row-label">{t('privacyImprovementLabel')}</span>
@@ -108,127 +122,34 @@ export default function SettingsModal({
                             />
                         </label>
 
-                        {/* Clears only `chats`, the localStorage-backed guest list — never
-                            the signed-in account's server history. While signed in that
-                            list is hidden (not deleted; see chatsForIdentity) and the
-                            sidebar renders serverChats instead, so this control would
-                            silently wipe it while APPEARING to do nothing. Offered only
-                            as a guest, where the effect is exactly what's on screen. */}
-                        {!isAuthenticated && (
-                            <div className="settings-row">
+                        {actions.map(action => (
+                            <div key={action.key} className="settings-row">
                                 <span className="settings-row-text">
-                                    <span className="settings-row-label">{t('privacyClearLabel')}</span>
-                                    <span className="settings-row-hint">{t('privacyClearHint')}</span>
+                                    <span className="settings-row-label">{action.label}</span>
+                                    <span className="settings-row-hint">{action.hint}</span>
                                 </span>
-                                {confirmingClear ? (
-                                    <span className="settings-confirm-group">
-                                        <button
-                                            type="button"
-                                            className="settings-clear-confirm"
-                                            onClick={() => { setConfirmingClear(false); onClearHistory(); }}
-                                        >
-                                            {t('privacyClearConfirm')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="settings-clear-cancel"
-                                            onClick={() => setConfirmingClear(false)}
-                                        >
-                                            {t('privacyCancel')}
-                                        </button>
-                                    </span>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        className="settings-clear"
-                                        onClick={() => setConfirmingClear(true)}
-                                    >
-                                        {t('privacyClearButton')}
-                                    </button>
-                                )}
+                                <button type="button" className={'settings-' + action.key}
+                                    aria-haspopup="dialog" onClick={e => {
+                                        e.currentTarget.focus({ preventScroll: true });
+                                        setConfirming(action.key);
+                                    }}>
+                                    {action.button}
+                                </button>
                             </div>
-                        )}
-
-                        {/* Erasing the server-side history without giving up the account —
-                            the middle step between clearing this browser and deleting
-                            everything, which the legal package requires as its own action. */}
-                        <div className="settings-row">
-                            <span className="settings-row-text">
-                                <span className="settings-row-label">{t('privacyServerHistoryLabel')}</span>
-                                <span className="settings-row-hint">{t('privacyServerHistoryHint')}</span>
-                            </span>
-                            {confirmingServerHistory ? (
-                                <span className="settings-confirm-group">
-                                    <button
-                                        type="button"
-                                        className="settings-history-confirm"
-                                        onClick={() => { setConfirmingServerHistory(false); onDeleteServerHistory(); }}
-                                    >
-                                        {t('privacyServerHistoryConfirm')}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="settings-history-cancel"
-                                        onClick={() => setConfirmingServerHistory(false)}
-                                    >
-                                        {t('privacyCancel')}
-                                    </button>
-                                </span>
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="settings-history"
-                                    onClick={() => setConfirmingServerHistory(true)}
-                                >
-                                    {t('privacyServerHistoryButton')}
-                                </button>
-                            )}
-                        </div>
-
-                        <div className="settings-row">
-                            <span className="settings-row-text">
-                                <span className="settings-row-label">{t('privacyDeleteLabel')}</span>
-                                <span className="settings-row-hint">{t('privacyDeleteHint')}</span>
-                            </span>
-                            {confirmingDelete ? (
-                                <span className="settings-confirm-group">
-                                    <button
-                                        type="button"
-                                        className="settings-delete-confirm"
-                                        onClick={() => { setConfirmingDelete(false); onDeleteData(); }}
-                                    >
-                                        {t('privacyDeleteConfirm')}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="settings-delete-cancel"
-                                        onClick={() => setConfirmingDelete(false)}
-                                    >
-                                        {t('privacyCancel')}
-                                    </button>
-                                </span>
-                            ) : (
-                                <button
-                                    type="button"
-                                    className="settings-delete"
-                                    onClick={() => setConfirmingDelete(true)}
-                                >
-                                    {t('privacyDeleteButton')}
-                                </button>
-                            )}
-                        </div>
+                        ))}
                     </div>
                 ) : (
-                    <div className="settings-body">
-                        <div className="settings-section-label">{t('settingsAboutSection')}</div>
+                    <div key={view} className="settings-body">
                         <button
                             type="button"
+                            ref={dataButton}
                             className="settings-row-nav settings-data-row"
                             onClick={() => setView('data')}
                         >
                             <span className="settings-row-label">{t('privacySettingsEntry')}</span>
                             <ChevronRight size={18} />
                         </button>
+                        <div className="settings-section-label">{t('settingsAboutSection')}</div>
                         {DOC_LINKS.map((l) => (
                             <a
                                 key={l.href}
@@ -246,7 +167,13 @@ export default function SettingsModal({
                         <p className="settings-storage-note">{t('settingsStorageNote')}</p>
                     </div>
                 )}
-            </div>
+            </DialogSurface>
+            {pending && (
+                <ConfirmDialog title={pending.title} action={pending.confirm ?? pending.button}
+                    onDismiss={() => setConfirming(null)} onConfirm={pending.run}>
+                    {pending.body}
+                </ConfirmDialog>
+            )}
         </div>
     );
 }

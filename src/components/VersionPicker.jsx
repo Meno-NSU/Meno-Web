@@ -1,317 +1,198 @@
-import { useState, useRef, useEffect, useCallback, useId } from 'react';
-import { ChevronDown, ChevronRight, AlertCircle, Lock, Check, Circle, Schedule, CloudOff } from './icons.jsx';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Check, ChevronDown, Lock } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import Tooltip from './Tooltip.jsx';
-import { MENON_10, LEGACY_VERSIONS, describeEntry, groupByVersion, versionName, versionModelName, isUsable, isAvailable } from '../services/versions.js';
+import {
+    MENON_11, RAGU, chatCatalog, chatModels, defaultModelId, describeEntry, groupByVersion,
+    isAvailable, isUsable, versionModelName, versionName,
+} from '../services/versions.js';
 import './VersionPicker.css';
 
-function StatusIcon({ state }) {
-    if (state === 'rate_limited') return <Schedule size={12} />;
-    if (state === 'unreachable') return <CloudOff size={12} />;
-    return <Circle size={9} />; // available
+// Stack the two numbers in one grid cell. Only their opacity changes.
+// The selected number is real text. CSS paints the other one while it fades
+// out so a quick reversal needs neither a timer nor a second accessible label.
+function VersionTitle({ standId, label, t }) {
+    const names = { [RAGU]: t('versionRaguShort'), [MENON_11]: t('versionMenon11Short') };
+    if (standId !== RAGU && standId !== MENON_11) return label;
+    const prefix = names[RAGU].slice(0, names[RAGU].lastIndexOf(' ') + 1);
+    if (!names[MENON_11].startsWith(prefix)) return names[standId];
+    return (
+        <>{prefix}<span className="version-numbers">
+            {Object.entries(names).map(([id, name]) => {
+                const number = name.slice(prefix.length);
+                const selected = id === standId;
+                return (
+                    <span key={id} data-number={number} aria-hidden={!selected}>
+                        {selected ? number : null}
+                    </span>
+                );
+            })}
+        </span></>
+    );
 }
 
-// «до 14:05 (~12 мин)» for a state that lasts until a known time; nothing once that
-// time has passed or when there is none.
-function formatUntil(untilIso, t) {
-    if (!untilIso) return null;
-    const until = new Date(untilIso);
+// Pick the route of the destination version. A reserve on one stand
+// must never override a healthy primary on the other.
+function versionTarget(group) {
+    const ready = group.entries.filter(isAvailable);
+    const preferred = defaultModelId(ready);
+    return ready.find(m => m.id === preferred) ?? ready[0];
+}
+
+function statusLabel(model, t) {
+    if (isAvailable(model)) return model.requires_auth ? t('signIn') : '';
+    const label = t(model.status.state === 'rate_limited' ? 'modelStateRateLimited' : 'modelStateUnreachable');
+    const until = new Date(model.status.until);
     const mins = Math.round((until.getTime() - Date.now()) / 60000);
-    if (!(mins > 0)) return null;
-    return t('modelStateUntil')
+    if (!(mins > 0)) return label;
+    const time = t('modelStateUntil')
         .replace('{hh}', String(until.getHours()).padStart(2, '0'))
         .replace('{mm}', String(until.getMinutes()).padStart(2, '0'))
         .replace('{mins}', String(mins));
+    return label + ' ' + time;
 }
 
-function ModelItem({ model, selected, onSelect, onRequireAuth, autoFocus }) {
-    const { t } = useTranslation();
-    const available = isAvailable(model);
-    // The backend marks OpenRouter models requires_auth for anonymous callers
-    // and rejects chat requests against them — clicking one opens the auth
-    // modal instead of selecting an unusable model.
-    const requiresAuth = Boolean(model.requires_auth);
-    // A status without `until` has no time part: join only the parts that are there.
-    const until = formatUntil(model.status?.until, t);
-    const stateLabel = model.status?.state === 'rate_limited'
-        ? [t('modelStateRateLimited'), until].filter(Boolean).join(' ')
-        : model.status?.state === 'unreachable'
-            ? [t('modelStateUnreachable'), until].filter(Boolean).join(' ')
-            : null;
+function VersionRow({ group, current, choose, t }) {
+    const selected = group.standId === current?.standId;
+    const target = versionTarget(group);
     return (
-        <button
-            className={`model-dropdown-item ${selected ? 'active' : ''} ${!available ? 'disabled' : ''} ${requiresAuth ? 'locked' : ''}`}
-            onClick={() => {
-                if (!available) return;
-                if (requiresAuth) {
-                    onRequireAuth?.();
-                    return;
-                }
-                onSelect(model.id);
-            }}
-            disabled={!available}
-            type="button"
-            title={requiresAuth ? t('modelRequiresAuth') : stateLabel || ''}
-            autoFocus={autoFocus}
-        >
-            <span className="model-status-icon">
-                {requiresAuth ? <Lock size={12} className="model-item-lock" /> : <StatusIcon state={model.status?.state} />}
-            </span>
-            <span className="model-item-name">{describeEntry(model).llmName}</span>
-            {selected && <span className="model-item-check"><Check size={16} /></span>}
-            {requiresAuth && <span className="model-item-state">{t('signIn')}</span>}
-            {!requiresAuth && stateLabel && <span className="model-item-state">{stateLabel}</span>}
+        <button type="button" className="version-row" data-mode={group.standId}
+            aria-pressed={selected} disabled={!target} onClick={() => choose(target, hasAlternatives(group))}>
+            <span>{versionName(group, t)}</span>
+            {!target ? <small>{group.entries.length === 1 ? statusLabel(group.entries[0], t) : t('versionUnavailable')}</small> : target.requires_auth
+                ? <Lock size={16} title={t('modelRequiresAuth')} />
+                : <Check size={18} className="version-check" aria-hidden="true" />}
         </button>
     );
 }
 
-function ModelGroup({ title, items, selectedModel, focusId, onSelect, onRequireAuth }) {
-    if (items.length === 0) return null;
-    return (
-        <div className="model-dropdown-group">
-            {title && (
-                <div className="model-dropdown-group-header">
-                    <span>{title}</span>
-                </div>
-            )}
-            {items.map(m => (
-                <ModelItem
-                    key={m.id}
-                    model={m}
-                    selected={m.id === selectedModel}
-                    autoFocus={m.id === focusId}
-                    onSelect={onSelect}
-                    onRequireAuth={onRequireAuth}
-                />
-            ))}
-        </div>
-    );
+// A primary/reserve pair is one option. Preserve any other choices supplied
+// by the server (e.g. a separate provider requiring sign-in).
+function hasAlternatives(group) {
+    return group?.entries.length > 1 && group.entries.some(isUsable);
 }
 
-function AllFreeModelsExpander({ items, selectedModel, onSelect, onRequireAuth }) {
-    const [open, setOpen] = useState(false);
-    if (items.length === 0) return null;
+function ModelChoices({ group, selectedModel, choose, t }) {
     return (
-        <div className="model-dropdown-group">
-            <button
-                className="model-dropdown-group-expander"
-                onClick={() => setOpen(!open)}
-                type="button"
-            >
-                {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
-                <span>All free models ({items.length})</span>
-            </button>
-            {open && items.map(m => (
-                <ModelItem key={m.id} model={m} selected={m.id === selectedModel} onSelect={onSelect} onRequireAuth={onRequireAuth} />
-            ))}
+        <div className="model-choices" role="group" aria-label={t('modelChoice')}>
+            <div className="model-family">{t('modelChoice')}</div>
+            <div className="model-options">
+                {group.entries.map(m => {
+                    const label = statusLabel(m, t);
+                    return (
+                        <button type="button" key={m.id} aria-pressed={m.id === selectedModel}
+                            className="model-option" disabled={!isAvailable(m)}
+                            title={m.requires_auth ? t('modelRequiresAuth') : label}
+                            onClick={() => choose(m)}>
+                            <span>{versionModelName(describeEntry(m))}</span>
+                            {label && <small>{m.requires_auth && <Lock size={12} />}{label}</small>}
+                        </button>
+                    );
+                })}
+            </div>
         </div>
-    );
-}
-
-function VersionRow({ name, legacy, group, current, currentModelName, onChoose, autoFocus }) {
-    const { t } = useTranslation();
-    const unavailable = group.entries.every(m => !isAvailable(m));
-    const single = group.entries.length === 1;
-    return (
-        <button
-            className={`model-dropdown-item version-row ${current ? 'active' : ''} ${unavailable ? 'disabled' : ''}`}
-            onClick={onChoose}
-            disabled={unavailable}
-            type="button"
-            autoFocus={autoFocus}
-        >
-            <span className="version-row-name">
-                {name}
-                {legacy && <> <span className="version-row-tag">{t('versionLegacy')}</span></>}
-            </span>
-            {current && currentModelName && <span className="version-row-model">{currentModelName}</span>}
-            {unavailable && <span className="model-item-state">{t('versionUnavailable')}</span>}
-            {!unavailable && !single && <ChevronRight size={16} className="version-row-chevron" />}
-            {!unavailable && single && current && <span className="model-item-check"><Check size={16} /></span>}
-        </button>
     );
 }
 
 export default function VersionPicker({ models, selectedModel, onSelect, onRequireAuth, onOpen }) {
     const { t } = useTranslation();
-    const [isOpen, setIsOpen] = useState(false);
-    const [openStandId, setOpenStandId] = useState(null); // null = step 1
-    // The version whose step 2 was just left: its row takes focus back in step 1.
-    const [returnStandId, setReturnStandId] = useState(null);
-    const rootRef = useRef(null);
-    const triggerRef = useRef(null);
-    const hintId = useId();
+    const [open, setOpen] = useState(false);
+    const root = useRef(null);
+    const trigger = useRef(null);
+    const panel = useRef(null);
+    const id = useId();
+    const { models: entries, routes } = chatCatalog(chatModels(models));
+    const selected = routes.get(selectedModel) ?? selectedModel;
+    const groups = groupByVersion(entries);
+    const entry = entries.find(m => m.id === selected);
+    const current = entry && describeEntry(entry);
+    const group = groups.find(g => g.standId === current?.standId) ?? groups[0];
+    const label = current ? versionName(current, t) : t(group ? 'model' : 'noModelsAvailable');
+    const llm = current && versionModelName(current);
+    const hint = llm
+        ? <>{label} · <span className="version-trigger-model">{llm}</span></>
+        : t('tipModelSelect');
 
-    // The one way the menu closes. Escape and a choice hand focus back to the
-    // trigger, so keyboard users are not dropped on the page body; an outside
-    // click leaves focus where the user clicked.
-    const close = useCallback((focusTrigger = false) => {
-        setIsOpen(false);
-        setOpenStandId(null);
-        setReturnStandId(null);
-        if (focusTrigger) triggerRef.current?.focus();
-    }, []);
-
-    useEffect(() => {
-        if (!isOpen) return undefined;
-        const onMouseDown = (e) => {
-            if (rootRef.current && !rootRef.current.contains(e.target)) close();
-        };
-        const onKeyDown = (e) => {
-            if (e.key === 'Escape') close(true);
-        };
-        document.addEventListener('mousedown', onMouseDown);
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.removeEventListener('mousedown', onMouseDown);
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [isOpen, close]);
-
-    const hasModels = models.length > 0;
-    const groups = groupByVersion(models);
-    const currentEntry = models.find(m => m.id === selectedModel);
-    const current = currentEntry ? describeEntry(currentEntry) : null;
-    const currentGroup = current && groups.find(g => g.standId === current.standId);
-    const currentVersionName = currentGroup && versionName(currentGroup, t);
-    const currentModelName = current && versionModelName(current);
-    // A refreshed list may drop the open version: go back to step 1 for good, so the
-    // version coming back in a later list does not reopen a stale step 2.
-    const openGroup = groups.find(g => g.standId === openStandId) ?? null;
-    if (openStandId !== null && !openGroup) setOpenStandId(null);
-
-    const handleSelect = (id) => {
-        onSelect(id);
-        close(true);
-    };
-    const handleRequireAuth = () => {
-        close(true);
-        onRequireAuth?.();
-    };
-    const handleChoose = (group) => {
-        if (group.entries.length > 1) {
-            setOpenStandId(group.standId);
-            return;
-        }
-        const only = group.entries[0];
-        if (only.requires_auth) handleRequireAuth();
-        else handleSelect(only.id);
-    };
-    const handleBack = () => {
-        setReturnStandId(openStandId);
-        setOpenStandId(null);
-    };
-
-    // Entries inside the collapsed «All free models» expander are not rendered,
-    // so they cannot take focus.
-    const isShown = (group, m) => !(group.standId === MENON_10 && m.provider === 'openrouter' && !m.featured);
-    let focusId = null;
-    if (openGroup && openGroup.standId !== current?.standId && current) {
-        const same = openGroup.entries.find(m => describeEntry(m).llmId === current.llmId);
-        if (same && isUsable(same) && isAvailable(same) && isShown(openGroup, same)) focusId = same.id;
+    function dismiss() {
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
     }
 
-    const renderModels = (group) => {
-        const common = { selectedModel, focusId, onSelect: handleSelect, onRequireAuth: handleRequireAuth };
-        if (group.standId !== MENON_10) {
-            return <ModelGroup items={group.entries} {...common} />;
-        }
-        return (
-            <>
-                <ModelGroup items={group.entries.filter(m => m.provider !== 'openrouter')} {...common} />
-                <ModelGroup
-                    title={t('modelGroupOther')}
-                    items={group.entries.filter(m => m.provider === 'openrouter' && m.featured)}
-                    {...common}
-                />
-                <AllFreeModelsExpander
-                    items={group.entries.filter(m => !isShown(group, m))}
-                    selectedModel={selectedModel}
-                    onSelect={handleSelect}
-                    onRequireAuth={handleRequireAuth}
-                />
-            </>
-        );
-    };
+    useEffect(() => {
+        if (!open) return;
+        const outside = e => {
+            if (!root.current?.contains(e.target)) setOpen(false);
+        };
+        const escape = e => {
+            if (e.key === 'Escape') dismiss();
+        };
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('focusin', outside);
+        document.addEventListener('keydown', escape);
+        return () => {
+            document.removeEventListener('pointerdown', outside);
+            document.removeEventListener('focusin', outside);
+            document.removeEventListener('keydown', escape);
+        };
+    }, [open]);
 
-    // The accessible name includes the same labels as the visible trigger.
-    const triggerName = !hasModels
-        ? t('noModelsAvailable')
-        : current ? [currentVersionName, currentModelName].filter(Boolean).join(' · ') : t('model');
+    function show(focusFirst) {
+        setOpen(true);
+        onOpen?.();
+        if (focusFirst) requestAnimationFrame(() => {
+            const el = panel.current;
+            if (!el || el.inert) return;
+            const first = el.querySelector('.version-row[aria-pressed="true"]:enabled')
+                ?? el.querySelector('.version-row:enabled') ?? el.querySelector('button');
+            first?.focus();
+        });
+    }
+
+    function choose(model, keepOpen = false) {
+        if (model.requires_auth) {
+            dismiss();
+            onRequireAuth?.();
+            return;
+        }
+        onSelect(model.id);
+        if (!keepOpen) dismiss();
+    }
+
+    function navigate(e) {
+        if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+        e.preventDefault();
+        const buttons = [...panel.current.querySelectorAll('button:enabled')];
+        const step = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : -1;
+        const next = (buttons.indexOf(e.target) + step + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+    }
 
     return (
-        <div className="model-dropdown" ref={rootRef}>
-            <Tooltip text={t('tipModelSelect')} align="left" id={hintId}>
-                <button
-                    ref={triggerRef}
-                    className={`model-dropdown-trigger ${!hasModels ? 'no-models' : ''}`}
-                    onClick={() => {
-                        if (isOpen) {
-                            close();
-                            return;
+        <div className="model-dropdown" ref={root}>
+            <Tooltip text={hint} align="left">
+                <button ref={trigger} type="button" className={'model-dropdown-trigger' + (group ? '' : ' no-models')}
+                    data-mode={current?.standId}
+                    aria-label={[label, llm].filter(Boolean).join(' · ')}
+                    aria-haspopup="dialog" aria-expanded={open} aria-controls={id}
+                    onClick={e => open ? dismiss() : show(e.detail === 0)}
+                    onKeyDown={e => {
+                        if (e.key === 'ArrowDown') {
+                            e.preventDefault();
+                            show(true);
                         }
-                        setIsOpen(true);
-                        onOpen?.();
-                    }}
-                    type="button"
-                    aria-label={triggerName}
-                    aria-describedby={hintId}
-                    aria-haspopup="true"
-                    aria-expanded={isOpen}
-                >
-                    {!hasModels && <AlertCircle size={16} className="no-models-icon" />}
-                    <span className="model-dropdown-label">
-                        {!hasModels ? t('noModelsAvailable') : current ? (
-                            <>
-                                <span className="version-trigger-version">{currentVersionName}</span>
-                                {currentModelName && <span className="version-trigger-model">{currentModelName}</span>}
-                            </>
-                        ) : t('model')}
+                    }}>
+                    <span className="version-trigger-version">
+                        <VersionTitle standId={current?.standId} label={label} t={t} />
                     </span>
-                    <ChevronDown size={16} className={`model-dropdown-chevron ${isOpen ? 'open' : ''}`} />
+                    <ChevronDown size={16} className="model-dropdown-chevron" />
                 </button>
             </Tooltip>
-
-            {isOpen && (
-                <div className="model-dropdown-menu">
-                    {!hasModels ? (
-                        <div className="model-dropdown-item no-models-hint">{t('noModelsAvailable')}</div>
-                    ) : openGroup ? (
-                        <>
-                            {/* Named by the visible version name (label in name); the
-                                purpose is the title. Takes focus unless a model does. */}
-                            <button
-                                className="version-back"
-                                onClick={handleBack}
-                                title={t('versionBack')}
-                                type="button"
-                                autoFocus={!focusId}
-                            >
-                                <ChevronRight size={16} className="version-back-icon" />
-                                <span>{versionName(openGroup, t)}</span>
-                            </button>
-                            <div className="model-dropdown-hint">{t('modelDropdownHint')}</div>
-                            {renderModels(openGroup)}
-                        </>
-                    ) : (
-                        <>
-                            <div className="model-dropdown-hint">{t('versionHint')}</div>
-                            {groups.map(g => (
-                                <VersionRow
-                                    key={g.standId}
-                                    name={versionName(g, t)}
-                                    legacy={LEGACY_VERSIONS.has(g.standId)}
-                                    group={g}
-                                    current={g.standId === current?.standId}
-                                    currentModelName={currentModelName}
-                                    onChoose={() => handleChoose(g)}
-                                    autoFocus={g.standId === returnStandId}
-                                />
-                            ))}
-                        </>
-                    )}
-                </div>
-            )}
+            <div ref={panel} id={id} className="model-dropdown-menu" role="dialog"
+                aria-label={t('versionHint')} aria-hidden={!open} inert={!open} onKeyDown={navigate}>
+                {groups.map(g => <VersionRow key={g.standId} group={g} current={current} choose={choose} t={t} />)}
+                {hasAlternatives(group) && <ModelChoices group={group} selectedModel={selected} choose={choose} t={t} />}
+                {!group && <p className="no-models-hint">{t('noModelsAvailable')}</p>}
+            </div>
         </div>
     );
 }

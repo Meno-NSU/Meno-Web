@@ -3,6 +3,7 @@ import { X } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import { LEGAL_DOC_TITLE_KEYS } from '../services/consentGate.js';
 import LegalDocumentView from './LegalDocumentView.jsx';
+import DialogSurface from './DialogSurface.jsx';
 import './LegalDocument.css';
 
 // Modal reader for a legal document: a dismissible overlay (X / Esc / backdrop)
@@ -22,11 +23,11 @@ export default function LegalDocument({ kind, onClose }) {
 
     return (
         <div
-            className="legal-doc-overlay"
+            className="legal-doc-overlay dialog-overlay"
             onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
-            <div className="legal-doc-card" role="dialog" aria-modal="true" aria-label={title}>
-                <div className="legal-doc-header">
+            <DialogSurface className="legal-doc-card" label={title}>
+                <div className="legal-doc-header dialog-header">
                     <h2 className="legal-doc-title">{title}</h2>
                     <button
                         className="btn-icon legal-doc-close"
@@ -35,13 +36,13 @@ export default function LegalDocument({ kind, onClose }) {
                         aria-label={t('legalClose')}
                         type="button"
                     >
-                        <X size={18} />
+                        <X size={20} />
                     </button>
                 </div>
                 <div className="legal-doc-body">
                     <LegalDocumentView key={kind} kind={kind} />
                 </div>
-            </div>
+            </DialogSurface>
         </div>
     );
 }

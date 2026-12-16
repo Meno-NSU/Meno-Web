@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { X } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
+import DialogSurface from './DialogSurface.jsx';
 import './AuthModal.css';
 
 // Thin gate: the card mounts fresh on every open, so all form state starts
@@ -67,19 +68,14 @@ function AuthModalCard({ onClose, login, register }) {
 
     return (
         <div
-            className="auth-overlay"
+            className="auth-overlay dialog-overlay"
             onMouseDown={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}
         >
-            <div
-                className="auth-card"
-                role="dialog"
-                aria-modal="true"
-                aria-label={mode === 'login' ? t('signIn') : t('authRegisterTitle')}
-            >
-                <div className="auth-card-header">
-                    <h2 className="auth-title">{mode === 'login' ? t('signIn') : t('authRegisterTitle')}</h2>
+            <DialogSurface className="auth-card" label={mode === 'login' ? t('signIn') : t('authRegisterTitle')}>
+                <div className="auth-card-header dialog-header">
+                    <h2 className="auth-title">{t('authAccount')}</h2>
                     <button
                         className="btn-icon auth-close"
                         onClick={onClose}
@@ -173,7 +169,7 @@ function AuthModalCard({ onClose, login, register }) {
                         </label>
                     )}
 
-                    <button className="btn-primary auth-submit" type="submit" disabled={submitDisabled}>
+                    <button className="btn-primary auth-submit dialog-action" type="submit" disabled={submitDisabled}>
                         {pending ? '…' : mode === 'login' ? t('authSubmitSignIn') : t('authSubmitRegister')}
                     </button>
 
@@ -189,14 +185,7 @@ function AuthModalCard({ onClose, login, register }) {
                     )}
                 </form>
 
-                <button
-                    className="auth-switch"
-                    type="button"
-                    onClick={() => switchMode(mode === 'login' ? 'register' : 'login')}
-                >
-                    {mode === 'login' ? t('authSwitchToRegister') : t('authSwitchToSignIn')}
-                </button>
-            </div>
+            </DialogSurface>
         </div>
     );
 }

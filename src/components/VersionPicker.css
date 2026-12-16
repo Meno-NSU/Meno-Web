@@ -1,148 +1,174 @@
-/* Version picker: trigger label, version rows, back control.
-   The menu itself reuses the .model-dropdown* rules from SettingsBar.css. */
-
-.model-dropdown-label {
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    gap: 0;
+.model-dropdown {
+    position: relative;
     min-width: 0;
 }
 
-.version-trigger-version,
-.version-trigger-model {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
+.model-dropdown > .tooltip-wrap { max-width: 100%; vertical-align: middle; }
+.model-dropdown:has([aria-expanded=true]) .tooltip-bubble { display: none; }
+.model-dropdown button:focus-visible {
+    outline: var(--focus-ring);
+    outline-offset: -2px;
 }
 
-.version-trigger-model {
-    color: var(--text-secondary);
-}
-
-.version-trigger-model::before {
-    content: ' · ';
-    white-space: pre;
-}
-
-.model-dropdown .model-dropdown-menu {
-    max-width: min(420px, calc(100vw - 32px));
-}
-
-.model-item-name {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.model-dropdown-item > .model-status-icon,
-.model-dropdown-item > .model-item-check,
-.model-dropdown-item > .model-item-state,
-.version-row-chevron {
-    flex-shrink: 0;
-}
-
-.version-row-name {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.version-row-tag {
-    margin-left: 0.25rem;
-    padding: 0 0.35rem;
-    border: 1px solid var(--border-color, rgba(127, 127, 127, 0.35));
-    border-radius: 0.5rem;
-    font-size: 0.65rem;
-    color: var(--text-tertiary, #aaa);
-    vertical-align: middle;
-}
-
-.version-row-model {
-    margin-left: auto;
-    padding: 0 0.5rem;
-    max-width: 45%;
-    flex-shrink: 1;
-    min-width: 0;
-    font-size: 0.7rem;
-    color: var(--text-tertiary, #aaa);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.version-row-chevron {
-    flex-shrink: 0;
-    color: var(--text-tertiary);
-}
-
-.version-back {
+.model-dropdown-trigger {
     display: flex;
     align-items: center;
-    gap: 0.25rem;
-    width: 100%;
-    padding: 0.5rem 0.85rem 0.25rem;
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    font-size: 0.85rem;
-    cursor: pointer;
-    text-align: left;
-}
-
-.version-back:hover {
+    justify-content: space-between;
+    gap: .5rem;
+    padding-inline: 14px;
+    height: var(--control-height);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
     color: var(--text-primary);
-}
-
-.version-back span {
+    font-size: .9375rem;
+    font-weight: 600;
     min-width: 0;
+    width: 8.75rem;
+    max-width: 100%;
+    user-select: none;
+    transition: background-color 150ms;
+}
+.model-dropdown-trigger.no-models { width: auto; color: var(--text-secondary); }
+.version-trigger-version {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    text-align: left;
+}
+.version-numbers {
+    display: inline-grid;
+    vertical-align: baseline;
+    text-align: start;
+}
+.version-numbers > span {
+    grid-area: 1 / 1;
+    transition: opacity 180ms ease-in-out;
+}
+.version-numbers > [aria-hidden=true] { opacity: 0; }
+.version-numbers > [aria-hidden=true]::before { content: attr(data-number); }
+@media (prefers-reduced-motion: reduce) {
+    .version-numbers > span { transition: none; }
+}
+.model-dropdown-chevron {
+    flex-shrink: 0;
+    color: var(--text-secondary);
+    transition: transform var(--icon-change) var(--ease-settle), color var(--icon-response);
+}
+.model-dropdown-trigger[aria-expanded=true] .model-dropdown-chevron { transform: rotate(180deg); color: var(--primary); }
+
+/* The hidden panel stays mounted for the exit transition. inert removes it from tab order. */
+.model-dropdown-menu {
+    position: absolute;
+    top: var(--menu-top);
+    left: 0;
+    width: min(15rem, 100vw - 24px);
+    padding: 6px;
+    border-radius: var(--radius-panel);
+    border: 1px solid var(--border-color);
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-lg);
+    z-index: 100;
+    max-height: min(480px, calc(var(--chat-viewport-height, 100dvh) - var(--header-height) - 20px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    transform-origin: left top;
+    transform: translateY(-4px) scale(.99);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 110ms ease-in, transform 130ms ease-in, visibility 0s 130ms;
+}
+.model-dropdown-menu[aria-hidden=false] {
+    transform: none;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 140ms ease-out, transform 180ms var(--ease-out), visibility 0s;
 }
 
-.version-back-icon {
+.version-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: var(--row-height);
+    gap: .5rem;
+    padding: .55rem .75rem;
+    border-radius: var(--radius-control);
+    font-size: var(--font-ui);
+    text-align: left;
+    overflow-wrap: anywhere;
+    transition: background-color 140ms;
+}
+.version-row small { color: var(--text-secondary); font-weight: 400; text-align: right; }
+.version-check {
+    color: var(--primary);
     flex-shrink: 0;
-    transform: rotate(180deg);
+    opacity: 0;
+    transform: scale(.86);
+    transition: opacity var(--icon-response), transform var(--icon-response) var(--ease-out);
+}
+.version-row[aria-pressed=true] { font-weight: 600; }
+.version-row[aria-pressed=true] .version-check { opacity: 1; transform: none; }
+.model-choices {
+    border-top: 1px solid var(--border-color);
+    margin: 4px 8px 0;
+    padding: 12px 4px 8px;
+    font-size: var(--font-ui);
+    color: var(--text-secondary);
+}
+.model-family {
+    margin-bottom: 8px;
+    font-size: var(--font-caption);
+    line-height: 1.35;
+    color: var(--text-muted);
+}
+.model-options {
+    display: grid;
+    border-radius: var(--radius-control);
+    background: var(--bg-tertiary);
+    padding: 3px;
+}
+.model-options button[aria-pressed=true] {
+    background: var(--bg-primary);
+    box-shadow: var(--shadow-sm);
+}
+.model-option {
+    border-radius: calc(var(--radius-control) - 3px);
+    color: var(--text-secondary);
+    font-size: var(--font-small);
+    min-height: 34px;
+    padding: .3rem;
+    overflow-wrap: anywhere;
+    transition: color 140ms;
+}
+.model-option[aria-pressed=true] { color: var(--accent-ink); font-weight: 600; }
+.model-option small { display: flex; justify-content: center; align-items: center; gap: 3px; }
+.model-dropdown-menu button:disabled { opacity: .62; cursor: not-allowed; }
+.no-models-hint { padding: .75rem; color: var(--text-secondary); font-size: var(--font-ui); }
+
+@media (hover: hover) {
+    .model-dropdown-trigger:hover { background-color: var(--sidebar-hover); }
+    .version-row:enabled:hover { background-color: var(--bg-tertiary); }
+    .model-option:hover:enabled:not([aria-pressed=true]) { color: var(--text-primary); }
+}
+@media (pointer: coarse) {
+    .model-dropdown-trigger { min-height: 44px; }
+    .model-option { min-height: 40px; }
 }
 
 @media (max-width: 768px) {
-    /* Pin the open menu inside the screen, under the 60px header. */
-    .model-dropdown .model-dropdown-menu {
-        position: fixed;
-        top: calc(var(--chat-viewport-top, 0px) + 64px);
-        left: 16px;
-        right: 16px;
+    .model-dropdown-menu { left: 50%; translate: -50% 0; transform-origin: center top; }
+    .model-dropdown-trigger {
         width: auto;
-        min-width: 0;
-        max-width: none;
-        max-height: min(60vh, 480px, calc(var(--chat-viewport-height, 100vh) - 72px));
+        max-width: calc(100vw - 120px);
+        border-color: transparent;
+        background: transparent;
+        font-size: 1rem;
+        min-height: 44px;
     }
-
-    .model-dropdown-label {
-        flex-direction: column;
-        align-items: flex-start;
-        line-height: 1.2;
-    }
-
-    .version-trigger-version,
-    .version-trigger-model {
-        max-width: 100%;
-    }
-
-    .version-trigger-model {
-        font-size: 0.72rem;
-        color: var(--text-tertiary);
-    }
-
-    .version-trigger-model::before {
-        content: none;
-    }
+    .model-dropdown-trigger[aria-expanded=true] { background: var(--bg-secondary); }
+    .model-dropdown > .tooltip-wrap { justify-content: center; }
+    .model-dropdown .tooltip-bubble { left: 50%; transform: translateX(-50%); }
 }

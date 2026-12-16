@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
-import { X, Swords } from './icons.jsx';
+import { X } from './icons.jsx';
+import ArenaMark from './ArenaMark.jsx';
 import { useTranslation } from '../i18n.js';
+import DialogSurface from './DialogSurface.jsx';
 import './ArenaIntroModal.css';
 
 // One-time explainer shown the first time the user enables Arena mode (see
@@ -17,36 +19,31 @@ export default function ArenaIntroModal({ onClose }) {
 
     return (
         <div
-            className="arena-intro-overlay"
+            className="arena-intro-overlay dialog-overlay"
             onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
         >
-            <div
-                className="arena-intro-card"
-                role="dialog"
-                aria-modal="true"
-                aria-label={t('arenaIntroTitle')}
-            >
+            <DialogSurface className="arena-intro-card" label={t('arenaIntroTitle')}>
                 <button
                     type="button"
-                    className="btn-icon arena-intro-close"
+                    className="btn-icon arena-intro-close dialog-close"
                     onClick={onClose}
                     aria-label={t('authClose')}
                 >
-                    <X size={18} />
+                    <X size={20} />
                 </button>
                 <div className="arena-intro-icon" aria-hidden="true">
-                    <Swords size={28} />
+                    <ArenaMark />
                 </div>
                 <h2 className="arena-intro-title">{t('arenaIntroTitle')}</h2>
                 <p className="arena-intro-body">{t('arenaIntroBody')}</p>
                 <button
                     type="button"
-                    className="arena-intro-ok"
+                    className="arena-intro-ok dialog-action"
                     onClick={onClose}
                 >
                     {t('arenaIntroOk')}
                 </button>
-            </div>
+            </DialogSurface>
         </div>
     );
 }

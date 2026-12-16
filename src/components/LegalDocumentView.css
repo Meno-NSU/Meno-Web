@@ -20,7 +20,7 @@
 /* The version/date footer sits after the document's final divider — mute it. */
 .legal-doc-markdown hr:last-of-type ~ p {
     color: var(--text-tertiary);
-    font-size: 0.8rem;
+    font-size: var(--font-small);
     margin-top: 0.6em;
 }
 
@@ -43,7 +43,7 @@
 }
 
 .legal-doc-markdown li { margin: 0.2em 0; }
-.legal-doc-markdown a { color: var(--accent-primary); }
+.legal-doc-markdown a { color: var(--link); }
 
 .legal-doc-markdown table {
     border-collapse: collapse;

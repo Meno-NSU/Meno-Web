@@ -1,49 +1,76 @@
 :root {
+  --ease-out: cubic-bezier(.22, .8, .28, 1);
+  --ease-settle: cubic-bezier(.32, 0, .18, 1);
+  --icon-press: 120ms;
+  --icon-response: 200ms;
+  --icon-change: 320ms;
+  --header-height: 64px;
+  --page-gutter: 24px;
+  --sidebar-width: 280px;
+  --menu-top: calc(50% + var(--header-height) / 2 + 8px);
+  --chat-width: 48rem;
+  --control-height: 40px;
+  --row-height: 42px;
+  /* The head's outer radius is 154 / 557.519. Round to the nearest
+     usable pixel for each control. Nested curves share a centre. */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-control: 11px;
+  --radius-md: 12px;
+  --radius-panel: 16px;
+  --radius-lg: 20px;
+  --font-ui: .875rem;
+  --font-small: .8125rem;
+  --font-caption: .75rem;
+  --focus-ring: 2px solid var(--accent-ink);
   /* Light Theme Colors (Default) */
   --bg-primary: #ffffff;
-  --bg-secondary: #f9f9fb;
-  --bg-tertiary: #f0f0f4;
+  --bg-secondary: #f8f9fb;
+  --bg-tertiary: #eff1f4;
 
-  /* Graphite neutrals anchored on the NSU brand gray #313131 — warmer than
-     the previous blue-tinted slate, kills the "clinical" temperature. */
-  --text-primary: #313131;
-  --text-secondary: #54585a;
-  --text-tertiary: #9b9fa1;
+  --text-primary: #292d32;
+  --text-secondary: #525963;
+  --text-tertiary: #616b78;
   /* Quietest tier: fine print that should register only when looked for. */
   --text-quaternary: #c2c6c8;
+  --text-muted: var(--text-tertiary);
 
   --border-color: #e5e7eb;
 
-  --accent-primary: #17c0e9;
-  --accent-hover: #50ddff;
-  --accent-text: #ffffff;
+  /* Match menon-logo.svg, including on hover. Derive darker ink only
+     where text or focus indicators need contrast on light surfaces. */
+  --primary-rgb: 23, 192, 233;
+  --primary: rgb(var(--primary-rgb));
+  --accent-text: #16181d;
+  --accent-ink: color-mix(in srgb, var(--primary) 59%, black);
+  --accent-soft: rgba(var(--primary-rgb), .09);
+  --accent-soft-hover: rgba(var(--primary-rgb), .14);
+  --accent-border: color-mix(in srgb, var(--primary) 42%, var(--border-color));
+  --link: var(--accent-ink);
+  --switch-off: #818b98;
 
   --msg-user-bg: #f3f4f6;
   --msg-assistant-bg: #ffffff;
   --msg-bot-border: #e5e7eb;
 
-  --sidebar-bg: #f9fafb;
-  --sidebar-hover: #e5e7eb;
-  --sidebar-active: #d1d5db;
+  --sidebar-bg: #f7f8fa;
+  --sidebar-hover: #edf0f4;
+  --sidebar-active: var(--accent-soft);
 
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 12px 36px -10px rgba(30,38,52,.16), 0 2px 6px rgba(30,38,52,.05);
 
-  --primary: #17c0e9;
-  --primary-hover: #50ddff;
-  /* rgb triplet of --primary for rgba() derivations (arena winner tint) */
-  --primary-rgb: 23, 192, 233;
   --surface-3: #e5e7eb;
-  --text-1: #313131;
+  --text-1: #292d32;
 
   /* Semantic accents from the NSU brand book: green = positive/success,
      red = negative/destructive. Cyan stays the only ACTION color. */
   --success: #72c81f;
   --success-hover: #64b81b;
-  --success-strong: #5cb517;
+  --success-strong: #386716;
   --success-bg: rgba(114, 200, 31, 0.13);
-  --danger: #de2022;
+  --danger: #b2252c;
   --danger-bg: rgba(222, 32, 34, 0.10);
 }
 
@@ -54,15 +81,19 @@
   --bg-tertiary: #20232a;
 
   --text-primary: #f3f4f6;
-  --text-secondary: #9ca3af;
-  --text-tertiary: #6b7280;
+  --text-secondary: #bbc3cf;
+  --text-tertiary: #99a3b2;
   --text-quaternary: #4d525c;
+  --text-muted: #a5aebb;
 
   --border-color: #2d313b;
 
-  --accent-primary: #17c0e9;
-  --accent-hover: #50ddff;
-  --accent-text: #ffffff;
+  --accent-ink: var(--primary);
+  --accent-soft: rgba(var(--primary-rgb), .12);
+  --accent-soft-hover: rgba(var(--primary-rgb), .17);
+  --accent-border: color-mix(in srgb, var(--primary) 48%, var(--border-color));
+  --link: var(--accent-ink);
+  --switch-off: #66717f;
 
   --msg-user-bg: #20232a;
   --msg-assistant-bg: #16181d;
@@ -70,16 +101,12 @@
 
   --sidebar-bg: #0b0c0f;
   --sidebar-hover: #20232a;
-  --sidebar-active: #2d313b;
+  --sidebar-active: var(--accent-soft);
 
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.3);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
 
-  --primary: #17c0e9;
-  --primary-hover: #50ddff;
-  /* rgb triplet of --primary for rgba() derivations (arena winner tint) */
-  --primary-rgb: 23, 192, 233;
   --surface-3: #2d313b;
   --text-1: #f3f4f6;
 
@@ -88,7 +115,7 @@
   --success-hover: #8fdf4f;
   --success-strong: #8fdf4f;
   --success-bg: rgba(114, 200, 31, 0.16);
-  --danger: #f0564f;
+  --danger: #ff8e89;
   --danger-bg: rgba(222, 32, 34, 0.18);
 }
 
@@ -113,8 +140,7 @@ body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
   line-height: 1.6;
-  font-size: 18px;
-  /* Scaled up ~1.5x */
+  font-size: 1rem;
   -webkit-font-smoothing: antialiased;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
@@ -165,7 +191,6 @@ body {
     inset-inline: 0;
     top: var(--chat-viewport-top, 0px);
   }
-
   .app-container[data-visual-viewport] {
     height: var(--chat-viewport-height);
   }
@@ -183,23 +208,31 @@ body {
   flex-direction: column;
   height: 100%;
   position: relative;
-  /* "Forest" atmosphere: two brand-tinted clouds (cyan ↖, green ↘) so the
-     canvas stops reading as a sterile white sheet. Both hues are from the
-     NSU palette. */
-  background:
-    radial-gradient(640px 420px at 8% -10%, rgba(23, 192, 233, 0.07), transparent 60%),
-    radial-gradient(860px 580px at 96% 112%, rgba(114, 200, 31, 0.07), transparent 62%),
-    var(--bg-primary);
-  transition: all 0.3s ease;
+  background: var(--bg-primary);
+  transition: background-color 200ms;
 }
 
-[data-theme='dark'] .main-content {
-  /* Same clouds, deeper and quieter — dark keeps its character. */
-  background:
-    radial-gradient(640px 420px at 8% -10%, rgba(23, 192, 233, 0.05), transparent 60%),
-    radial-gradient(860px 580px at 96% 112%, rgba(114, 200, 31, 0.04), transparent 62%),
-    var(--bg-primary);
+@media (max-width: 1060px) {
+  :root { --sidebar-width: 244px; --page-gutter: 16px; }
 }
+@media (max-width: 768px) {
+  :root { --header-height: 60px; }
+}
+@media (pointer: coarse) {
+  :root { --control-height: 44px; --row-height: 46px; --radius-control: 12px; }
+}
+
+:where(button, input, textarea, select, a):focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}
+button, input, textarea, select { font-family: inherit; }
+input, textarea { caret-color: var(--accent-ink); }
+::selection { background: rgba(var(--primary-rgb), .22); color: var(--text-primary); }
+input::placeholder, textarea::placeholder { color: var(--text-tertiary); opacity: 1; }
+button { -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+button, a { touch-action: manipulation; }
 
 /* Buttons */
 button {
@@ -211,17 +244,17 @@ button {
 }
 
 .btn-primary {
-  background-color: var(--accent-primary);
+  background-color: var(--primary);
   color: var(--accent-text);
   padding: 0.75rem 1.5rem;
   font-size: 1.1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   font-weight: 500;
-  transition: background-color 0.2s ease, transform 0.1s ease;
+  transition: background-color 0.2s ease, box-shadow 150ms, transform 0.1s ease;
 }
 
-.btn-primary:hover {
-  background-color: var(--accent-hover);
+@media (hover: hover) {
+  .btn-primary:enabled:hover { box-shadow: var(--shadow-md); }
 }
 
 .btn-primary:active {
@@ -232,11 +265,11 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 0.5rem;
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--radius-control);
   color: var(--text-secondary);
-  transition: all 0.2s ease;
+  transition: color var(--icon-response), background-color var(--icon-response), transform var(--icon-press) var(--ease-out);
 }
 
 .btn-icon:hover {
@@ -244,8 +277,54 @@ button {
   color: var(--text-primary);
 }
 
-.btn-icon:active {
-  transform: scale(0.9);
+/* Buttons compress on press, toggles settle into position. A changed
+   glyph resolves in place, without translating the surrounding control. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.btn-icon, .sidebar-toggle-btn, .copy-btn, .feedback-btn, .feedback-comment-send, .send-btn):enabled:active {
+    transform: scale(.96);
+  }
+  @keyframes iconSettle {
+    from { opacity: .45; transform: scale(.86); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  :is(.copy-btn, .feedback-btn.active) svg {
+    animation: iconSettle var(--icon-response) var(--ease-out);
+  }
+}
+
+/* The same switch is used for the arena button and the privacy checkbox. */
+.switch-track, .settings-improvement-toggle {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  border: none;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--switch-off);
+  cursor: pointer;
+  transition: background-color 160ms;
+}
+.switch-track::before, .settings-improvement-toggle::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 2px rgb(10 38 56 / .18);
+  transition: transform var(--icon-response) var(--ease-out);
+}
+[aria-pressed=true] > .switch-track, .settings-improvement-toggle:checked {
+  background: var(--primary);
+}
+[aria-pressed=true] > .switch-track::before, .settings-improvement-toggle:checked::before {
+  transform: translateX(14px);
+}
+@media (forced-colors: active) {
+  .switch-track, .settings-improvement-toggle { outline: 1px solid ButtonText; }
+  .switch-track::before, .settings-improvement-toggle::before { background: ButtonText; }
 }
 
 /* Inputs */
@@ -253,7 +332,7 @@ button {
   background-color: var(--bg-secondary);
   color: var(--text-primary);
   border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   padding: 0.6rem 1rem;
   font-size: 1.1rem;
   outline: none;
@@ -262,7 +341,7 @@ button {
 }
 
 .select-input:focus {
-  border-color: var(--accent-primary);
+  border-color: var(--link);
   box-shadow: 0 0 0 2px rgba(23, 192, 233, 0.2);
 }
 
@@ -298,6 +377,22 @@ html.theme-switching * {
   transition: none !important;
 }
 
+@keyframes surfaceFade {
+  from { opacity: 0; }
+}
+
+@keyframes surfaceEnter {
+  from { opacity: 0; transform: translateY(5px) scale(.99); }
+}
+
+@keyframes contentEnter {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+html:not(.theme-switching)::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+
 /* Respect users who asked the OS for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -306,6 +401,8 @@ html.theme-switching * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -355,6 +452,7 @@ html.theme-switching * {
 .prose h2 { font-size: 1.3em; }
 .prose h3 { font-size: 1.1em; }
 
+.prose a { color: var(--link); text-underline-offset: 3px; }
 .prose strong { font-weight: 600; }
 .prose em { font-style: italic; }
 
@@ -369,7 +467,7 @@ html.theme-switching * {
 .prose pre {
   background-color: var(--bg-tertiary);
   padding: 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--radius-sm);
   overflow-x: auto;
   margin: 1rem 0;
 }

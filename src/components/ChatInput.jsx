@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { SendHorizontal, Stop, Database } from './icons.jsx';
+import { Send, Database } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import './ChatInput.css';
 
@@ -10,6 +10,8 @@ export default function ChatInput({ onSend, onStop, generating = false, disabled
 
     const isSendBlocked = !modelsAvailable;
     const isDisabled = disabled || isSendBlocked;
+    const canSend = !!input.trim() && !isDisabled;
+    const actionLabel = generating ? t('stopWaiting') : isSendBlocked ? t('noModelsSendBlocked') : t('sendMessage');
 
     const handleInput = (e) => {
         setInput(e.target.value);
@@ -51,6 +53,11 @@ export default function ChatInput({ onSend, onStop, generating = false, disabled
         }
     }, [isSendBlocked]);
 
+    const placeholder = isSendBlocked ? t('noModelsSendBlocked')
+        : isLoadingConversation ? t('restoringConversation')
+        : voteIsPending ? t('arenaVotePromptPending')
+        : t('placeholder');
+
     return (
         <div className="input-container">
             <form onSubmit={handleSubmit} className="input-form">
@@ -59,12 +66,8 @@ export default function ChatInput({ onSend, onStop, generating = false, disabled
                     value={input}
                     onChange={handleInput}
                     onKeyDown={handleKeyDown}
-                    placeholder={
-                        isSendBlocked ? t('noModelsSendBlocked')
-                        : isLoadingConversation ? t('restoringConversation')
-                        : voteIsPending ? t('arenaVotePromptPending')
-                        : t('placeholder')
-                    }
+                    placeholder={placeholder}
+                    aria-label={placeholder}
                     className="chat-textarea"
                     rows={1}
                     disabled={isDisabled}
@@ -98,26 +101,16 @@ export default function ChatInput({ onSend, onStop, generating = false, disabled
                     )}
 
                     <div className="send-btn-wrapper">
-                        {generating ? (
-                            <button
-                                type="button"
-                                className="send-btn stop"
-                                onClick={onStop}
-                                title={t('stopWaiting')}
-                                aria-label={t('stopWaiting')}
-                            >
-                                <Stop size={16} />
-                            </button>
-                        ) : (
-                            <button
-                                type="submit"
-                                className={`send-btn ${input.trim() && !isDisabled ? 'active' : ''}`}
-                                disabled={!input.trim() || isDisabled}
-                                title={isSendBlocked ? t('noModelsSendBlocked') : 'Send message'}
-                            >
-                                <SendHorizontal size={20} />
-                            </button>
-                        )}
+                        <button
+                            type={generating ? 'button' : 'submit'}
+                            className={`send-btn ${generating ? 'stop' : canSend ? 'active' : ''}`}
+                            disabled={!generating && !canSend}
+                            onClick={generating ? onStop : undefined}
+                            title={actionLabel}
+                            aria-label={actionLabel}
+                        >
+                            <Send size={22} />
+                        </button>
                         {isSendBlocked && (
                             <div className="no-models-tooltip">{t('noModelsSendBlocked')}</div>
                         )}

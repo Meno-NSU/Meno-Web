@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { render, fireEvent, act } from '@testing-library/react';
 
 import SettingsModal from './SettingsModal.jsx';
 
@@ -78,13 +78,66 @@ describe('SettingsModal', () => {
             expect(onToggleImprovement).toHaveBeenCalledWith(true);
         });
 
-        it('clears local history only after an inline confirm', () => {
+        it.each([
+            ['clear', 'Очистить историю в браузере?'],
+            ['history', 'Удалить историю на сервере?'],
+            ['delete', 'Удалить мои данные?'],
+        ])('opens a separate confirmation for %s and returns to settings on cancel', (name, title) => {
+            const action = vi.fn();
+            const onClose = vi.fn();
+            const { container, getByRole } = renderModal({
+                onClose, onClearHistory: action, onDeleteData: action, onDeleteServerHistory: action,
+            });
+            openData(container);
+            fireEvent.click(container.querySelector('.settings-' + name));
+            const dialog = getByRole('dialog', { name: title });
+            expect(document.activeElement).toBe(dialog.querySelector('.confirm-cancel'));
+            fireEvent.keyDown(document, { key: 'Escape' });
+            fireEvent(dialog, new Event('cancel', { cancelable: true }));
+            expect(onClose).not.toHaveBeenCalled();
+            expect(action).not.toHaveBeenCalled();
+            expect(container.querySelector('dialog')).toBeNull();
+            expect(container.querySelector('.settings-' + name)).not.toBeNull();
+        });
+
+        it('prevents duplicate requests, displays failures and allows a retry', async () => {
+            let finish;
+            const request = new Promise(resolve => { finish = resolve; });
+            const remove = vi.fn().mockReturnValueOnce(request).mockResolvedValueOnce(true);
+            const { container, findByRole } = renderModal({ onDeleteData: remove });
+            openData(container);
+            fireEvent.click(container.querySelector('.settings-delete'));
+            const erase = container.querySelector('.confirm-delete');
+            fireEvent.click(erase);
+            fireEvent.click(erase);
+            expect(erase.disabled).toBe(true);
+            expect(remove).toHaveBeenCalledTimes(1);
+            await act(async () => finish(false));
+            expect(await findByRole('alert')).toBeTruthy();
+            expect(erase.disabled).toBe(false);
+            await act(async () => fireEvent.click(erase));
+            expect(remove).toHaveBeenCalledTimes(2);
+            expect(container.querySelector('dialog')).toBeNull();
+        });
+
+        it('discards a pending confirmation if the user signs in', () => {
+            const onClearHistory = vi.fn();
+            const { container, rerender } = renderModal({ onClearHistory });
+            openData(container);
+            fireEvent.click(container.querySelector('.settings-clear'));
+            rerender(<SettingsModal isOpen isAuthenticated onClearHistory={onClearHistory} />);
+            expect(container.querySelector('dialog')).toBeNull();
+            expect(container.querySelector('.settings-clear')).toBeNull();
+            expect(onClearHistory).not.toHaveBeenCalled();
+        });
+
+        it('clears local history only after a modal confirmation', () => {
             const onClearHistory = vi.fn();
             const { container } = renderModal({ onClearHistory });
             openData(container);
             fireEvent.click(container.querySelector('.settings-clear'));
             expect(onClearHistory).not.toHaveBeenCalled();
-            fireEvent.click(container.querySelector('.settings-clear-confirm'));
+            fireEvent.click(container.querySelector('.confirm-dialog .confirm-delete'));
             expect(onClearHistory).toHaveBeenCalled();
         });
 
@@ -96,7 +149,7 @@ describe('SettingsModal', () => {
             const { container } = renderModal({ isAuthenticated: true });
             openData(container);
             expect(container.querySelector('.settings-clear')).toBeNull();
-            expect(container.querySelector('.settings-clear-confirm')).toBeNull();
+            expect(container.querySelector('.confirm-dialog .confirm-delete')).toBeNull();
         });
 
         it('shows the local-history control for a guest (the default)', () => {
@@ -107,7 +160,7 @@ describe('SettingsModal', () => {
 
         // Three distinct destructive actions, and each must stay distinct: clearing this
         // browser, erasing the server history but keeping the account, and full erasure.
-        it('deletes the server history only after an inline confirm, without touching the others', () => {
+        it('deletes the server history only after a modal confirmation, without touching the others', () => {
             const onDeleteServerHistory = vi.fn();
             const onClearHistory = vi.fn();
             const onDeleteData = vi.fn();
@@ -115,7 +168,7 @@ describe('SettingsModal', () => {
             openData(container);
             fireEvent.click(container.querySelector('.settings-history'));
             expect(onDeleteServerHistory).not.toHaveBeenCalled();
-            fireEvent.click(container.querySelector('.settings-history-confirm'));
+            fireEvent.click(container.querySelector('.confirm-dialog .confirm-delete'));
             expect(onDeleteServerHistory).toHaveBeenCalled();
             expect(onClearHistory).not.toHaveBeenCalled();
             expect(onDeleteData).not.toHaveBeenCalled();
@@ -126,18 +179,18 @@ describe('SettingsModal', () => {
             const { container } = renderModal({ onDeleteServerHistory });
             openData(container);
             fireEvent.click(container.querySelector('.settings-history'));
-            fireEvent.click(container.querySelector('.settings-history-cancel'));
+            fireEvent.click(container.querySelector('.confirm-dialog .confirm-cancel'));
             expect(onDeleteServerHistory).not.toHaveBeenCalled();
             expect(container.querySelector('.settings-history')).not.toBeNull();
         });
 
-        it('deletes all data only after an inline confirm', () => {
+        it('deletes all data only after a modal confirmation', () => {
             const onDeleteData = vi.fn();
             const { container } = renderModal({ onDeleteData });
             openData(container);
             fireEvent.click(container.querySelector('.settings-delete'));
             expect(onDeleteData).not.toHaveBeenCalled();
-            fireEvent.click(container.querySelector('.settings-delete-confirm'));
+            fireEvent.click(container.querySelector('.confirm-dialog .confirm-delete'));
             expect(onDeleteData).toHaveBeenCalled();
         });
 

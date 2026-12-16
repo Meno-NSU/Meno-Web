@@ -10,6 +10,8 @@ function renderBar({
     onLogout = vi.fn(),
     models = [],
     onModelChange = vi.fn(),
+    isArenaMode = false,
+    setIsArenaMode = vi.fn(),
 } = {}) {
     return render(
         <SettingsBar
@@ -20,8 +22,8 @@ function renderBar({
             selectedModel=""
             onModelChange={onModelChange}
             onDropdownOpen={() => {}}
-            isArenaMode={false}
-            setIsArenaMode={() => {}}
+            isArenaMode={isArenaMode}
+            setIsArenaMode={setIsArenaMode}
             currentView={currentView}
             setCurrentView={setCurrentView}
             onOpenSidebar={() => {}}
@@ -103,8 +105,8 @@ describe('SettingsBar auth controls', () => {
 
 describe('SettingsBar locked models', () => {
     const models = [
-        { id: 'local-vllm', provider: 'vllm', display_name: 'Local vLLM' },
-        { id: 'openrouter/demo', provider: 'openrouter', featured: true, display_name: 'OR Demo', requires_auth: true },
+        { id: 'local-vllm', stand_id: 'ragu', provider: 'vllm', display_name: 'Local vLLM' },
+        { id: 'openrouter/demo', stand_id: 'ragu', provider: 'openrouter', featured: true, display_name: 'OR Demo', requires_auth: true },
     ];
 
     function openDropdown(container) {
@@ -116,7 +118,6 @@ describe('SettingsBar locked models', () => {
         const onModelChange = vi.fn();
         const { container } = renderBar({ models, onOpenAuth, onModelChange });
         openDropdown(container);
-        fireEvent.click(screen.getByText('Менон 1 Fast'));
         fireEvent.click(screen.getByText('OR Demo'));
         expect(onOpenAuth).toHaveBeenCalled();
         expect(onModelChange).not.toHaveBeenCalled();
@@ -127,7 +128,6 @@ describe('SettingsBar locked models', () => {
         const onModelChange = vi.fn();
         const { container } = renderBar({ models, onOpenAuth, onModelChange });
         openDropdown(container);
-        fireEvent.click(screen.getByText('Менон 1 Fast'));
         fireEvent.click(screen.getByText('Local vLLM'));
         expect(onModelChange).toHaveBeenCalledWith('local-vllm');
         expect(onOpenAuth).not.toHaveBeenCalled();
@@ -136,9 +136,22 @@ describe('SettingsBar locked models', () => {
     it('marks the locked item with a sign-in hint', () => {
         const { container } = renderBar({ models });
         openDropdown(container);
-        fireEvent.click(screen.getByText('Менон 1 Fast'));
         const locked = screen.getByText('OR Demo').closest('button');
-        expect(locked.className).toMatch(/\blocked\b/);
+        expect(locked.textContent).toMatch(/Войти/);
         expect(locked.title).toMatch(/sign in|войдите/i);
+    });
+});
+
+describe('Arena header', () => {
+    it('keeps the model picker out of random pairs and offers a mobile exit', () => {
+        const setIsArenaMode = vi.fn();
+        const { container } = renderBar({ isArenaMode: true, setIsArenaMode });
+        expect(container.querySelector('.model-dropdown-trigger')).toBeNull();
+        expect(container.querySelector('.arena-context').textContent).toMatch(/сравнение ответов|compare answers/i);
+        expect(container.querySelectorAll('.arena-mark[aria-hidden=true] img[src="/menon-icon.svg"]')).toHaveLength(2);
+        expect(container.querySelectorAll('.arena-mark .arena-blade')).toHaveLength(2);
+        expect(container.querySelector('.arena-mark .arena-spark')).not.toBeNull();
+        fireEvent.click(container.querySelector('.mobile-arena-toggle'));
+        expect(setIsArenaMode).toHaveBeenCalledWith(false);
     });
 });

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { Trophy, Moon, Sun, Menu, MessageSquarePlus, LogIn, LogOut, UserRound, Swords } from './icons.jsx';
+import { Trophy, Moon, Sun, Menu, MessageSquarePlus, LogIn, LogOut, UserRound } from './icons.jsx';
+import ArenaMark from './ArenaMark.jsx';
 import { useTranslation } from '../i18n.js';
 import Tooltip from './Tooltip.jsx';
 import VersionPicker from './VersionPicker.jsx';
@@ -49,19 +50,34 @@ export default function SettingsBar({
                     className="btn-icon sidebar-hamburger"
                     onClick={onOpenSidebar}
                     aria-label={t('openSidebar')}
+                    aria-expanded={isSidebarOpen} aria-controls="chat-sidebar"
                 >
-                    <Menu size={20} />
+                    <Menu size={22} />
                 </button>
             </Tooltip>
 
             <div className="settings-controls">
-                <VersionPicker
-                    models={models}
-                    selectedModel={selectedModel}
-                    onSelect={onModelChange}
-                    onRequireAuth={onOpenAuth}
-                    onOpen={onDropdownOpen}
-                />
+                {isArenaMode ? (
+                    <>
+                        <span className="arena-context" role="status">
+                            <ArenaMark />
+                            <span className="arena-caption">{t('arenaCompare')}</span>
+                        </span>
+                        <button type="button" className="arena-toggle mobile-arena-toggle"
+                            aria-label={t('battleArenaModeOn')} aria-pressed="true"
+                            onClick={() => setIsArenaMode(false)}>
+                            <span className="switch-track" aria-hidden="true" />
+                        </button>
+                    </>
+                ) : (
+                    <VersionPicker
+                        models={models}
+                        selectedModel={selectedModel}
+                        onSelect={onModelChange}
+                        onRequireAuth={onOpenAuth}
+                        onOpen={onDropdownOpen}
+                    />
+                )}
             </div>
 
             <Tooltip text={t('tipNewChat')}>
@@ -70,15 +86,58 @@ export default function SettingsBar({
                     onClick={onNewChat}
                     aria-label={t('newChat')}
                 >
-                    <MessageSquarePlus size={20} />
+                    <MessageSquarePlus size={22} />
                 </button>
             </Tooltip>
 
             <div className="settings-actions">
+                <Tooltip text={t('tipArena')} align="right">
+                    <button
+                        className={`btn-explicit arena-toggle ${isArenaMode ? 'active' : ''}`}
+                        aria-pressed={isArenaMode}
+                        onClick={() => setIsArenaMode(!isArenaMode)}
+                        aria-label={isArenaMode ? t('battleArenaModeOn') : t('battleArenaModeOff')}
+                    >
+                        <span className="arena-text">{t('arenaLabel')}</span>
+                        <span className="switch-track" aria-hidden="true" />
+                    </button>
+                </Tooltip>
+                <Tooltip text={t('tipLeaderboard')} align="right">
+                    <button
+                        className={`btn-icon leaderboard-toggle ${currentView === 'leaderboard' ? 'active' : ''}`}
+                        aria-current={currentView === 'leaderboard' ? 'page' : undefined}
+                        onClick={handleLeaderboardClick}
+                        aria-label={t('arenaLeaderboardTitle')}
+                    >
+                        <Trophy size={20} />
+                    </button>
+                </Tooltip>
+                <span className="header-divider" aria-hidden="true" />
+                <Tooltip text={t('tipLanguage')} align="right">
+                    <button
+                        className="btn-icon lang-toggle"
+                        onClick={handleLangToggle}
+                        aria-label={t('langToggleAria')}
+                    >
+                        {lang.toUpperCase()}
+                    </button>
+                </Tooltip>
+                <Tooltip text={t('tipTheme')} align="right">
+                    <button
+                        className="btn-icon theme-toggle"
+                        onClick={toggleTheme}
+                        aria-label={t('themeToggleAria')}
+                    >
+                        {theme === 'light' ? <Moon size={20} /> : <Sun size={20} />}
+                    </button>
+                </Tooltip>
                 {user ? (
-                    <div className="auth-menu" ref={authMenuRef}>
+                    <div className="auth-menu" ref={authMenuRef}
+                        onKeyDown={e => { if (e.key === 'Escape') setIsAuthMenuOpen(false); }}
+                        onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setIsAuthMenuOpen(false); }}>
                         <button
                             className="auth-chip"
+                            aria-expanded={isAuthMenuOpen}
                             onClick={() => setIsAuthMenuOpen(!isAuthMenuOpen)}
                             title={user.email}
                             type="button"
@@ -113,48 +172,10 @@ export default function SettingsBar({
                             onClick={onOpenAuth}
                             aria-label={t('signIn')}
                         >
-                            <LogIn size={20} />
+                            <LogIn size={18} /><span>{t('signIn')}</span>
                         </button>
                     </Tooltip>
                 )}
-                <Tooltip text={t('tipLanguage')} align="right">
-                    <button
-                        className="btn-icon lang-toggle"
-                        onClick={handleLangToggle}
-                        aria-label={t('langToggleAria')}
-                        style={{ fontWeight: "600", fontSize: "1rem" }}
-                    >
-                        {lang.toUpperCase()}
-                    </button>
-                </Tooltip>
-                <Tooltip text={t('tipLeaderboard')} align="right">
-                    <button
-                        className={`btn-icon leaderboard-toggle ${currentView === 'leaderboard' ? 'active' : ''}`}
-                        onClick={handleLeaderboardClick}
-                        aria-label={t('arenaLeaderboardTitle')}
-                    >
-                        <Trophy size={20} />
-                    </button>
-                </Tooltip>
-                <Tooltip text={t('tipArena')} align="right">
-                    <button
-                        className={`btn-explicit arena-toggle ${isArenaMode ? 'active' : ''}`}
-                        onClick={() => setIsArenaMode(!isArenaMode)}
-                        aria-label={isArenaMode ? t('battleArenaModeOn') : t('battleArenaModeOff')}
-                    >
-                        <span className="arena-icon"><Swords size={17} /></span>
-                        <span className="arena-text">{isArenaMode ? t('battleArenaModeOn') : t('battleArenaModeOff')}</span>
-                    </button>
-                </Tooltip>
-                <Tooltip text={t('tipTheme')} align="right">
-                    <button
-                        className="btn-icon theme-toggle"
-                        onClick={toggleTheme}
-                        aria-label={t('themeToggleAria')}
-                    >
-                        {theme === 'light' ? <Moon size={19} /> : <Sun size={16} />}
-                    </button>
-                </Tooltip>
             </div>
         </header>
     );

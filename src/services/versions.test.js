@@ -13,6 +13,7 @@ import {
   defaultModelId,
   fallbackModelId,
   chatCatalog,
+  chatModels,
 } from './versions.js'
 
 describe('describeEntry', () => {
@@ -109,6 +110,16 @@ describe('defaultModelId', () => {
 
   it('is the first Менон 1.0 model when neither is listed', () => {
     expect(defaultModelId(prod.filter((m) => !m.id.startsWith('gemma-4-12B-it@')))).toBe('meno-lite')
+  })
+
+  it('never offers a legacy pick, even with a saved selection or no live stands', () => {
+    const models = chatModels(prod)
+    expect(fallbackModelId(models, 'gemma-4-12B-it', new Map())).toBe('gemma-4-12B-it@ragu')
+    expect(chatModels([{id:'gemma-4-12B-it'}, {id:'z',stand_id:MENON_10}])).toEqual([])
+  })
+
+  it('selects 26B first independent of the catalogue order', () => {
+    expect(defaultModelId(chatModels([...prod, {id:'gemma-4-26B-A4B-it@ragu'}]))).toBe('gemma-4-26B-A4B-it@ragu')
   })
 
   it('skips an entry that needs sign-in', () => {

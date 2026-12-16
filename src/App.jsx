@@ -58,7 +58,7 @@ import { shouldShowSurvey } from './services/surveyGate.js';
 import { forgetFeedback } from './services/feedbackSync.js';
 import { hasSeenArenaIntro, markArenaIntroSeen } from './services/arenaIntro.js';
 import { watchFrameRate, isLowFrameRate } from './services/frameRate.js';
-import { chatCatalog, primaryForReserve, isAvailable, isUsable, rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
+import { chatModels, primaryForReserve, isAvailable, isUsable, rememberVersions, fallbackModelId, modelsSignature } from './services/versions.js';
 import { translateOnce as i18nLookup } from './i18n.js';
 import { buildErrorNotice, buildStopNotice } from './services/chatNotice.js';
 import { dropTrailingNotice } from './services/chatTurns.js';
@@ -366,8 +366,10 @@ function App() {
   });
 
   // Data state
-  const [models, setModels] = useState([]);
-  const pickerModels = useMemo(() => chatCatalog(models).models, [models]);
+  // Keep past answers on their original ids. New chat and Arena turns exclude
+  // retired versions. Only the version picker collapses primary/reserve pairs.
+  const [catalog, setCatalog] = useState([]);
+  const models = useMemo(() => chatModels(catalog), [catalog]);
   const [kbs, setKbs] = useState([]);
 
   // Chat state. `chats` is the guest/local list (localStorage-backed).
@@ -471,7 +473,7 @@ function App() {
   // version. On an empty list the candidate is kept as is.
   const resolveModelId = (list, candidate) => {
     const id = typeof candidate === 'string' ? candidate.trim() : '';
-    return fallbackModelId(list, id, knownVersionsRef.current) || list[0]?.id || '';
+    return fallbackModelId(list, id, knownVersionsRef.current);
   };
 
   // Initialize data and migrate stored chats to the chat-scoped config shape.
@@ -503,12 +505,13 @@ function App() {
         .catch(() => { /* version fetched on demand when a choice is made */ });
     });
     const initData = async () => {
-      const [{ models: fetchedModels }, fetchedKbs] = await Promise.all([
+      const [{ models: initialCatalog }, fetchedKbs] = await Promise.all([
         fetchModels(),
         fetchKnowledgeBases(),
       ]);
 
-      setModels(fetchedModels);
+      const fetchedModels = chatModels(initialCatalog);
+      setCatalog(initialCatalog);
       setKbs(fetchedKbs);
 
       localStorage.removeItem(RETIRED_MODEL_KEY);
@@ -575,7 +578,7 @@ function App() {
       ]);
       // A model that goes down keeps its id; compare states too, so the picker
       // shows it as unavailable without a reload.
-      setModels((prev) => (modelsSignature(prev) === modelsSignature(freshModels) ? prev : freshModels));
+      setCatalog((prev) => (modelsSignature(prev) === modelsSignature(freshModels) ? prev : freshModels));
       setKbs((prev) => {
         const prevKey = JSON.stringify(prev.map((kb) => ({ id: kb.id, available: kb.available })));
         const nextKey = JSON.stringify(freshKbs.map((kb) => ({ id: kb.id, available: kb.available })));
@@ -729,6 +732,21 @@ function App() {
     rememberVersions(knownVersionsRef.current, models);
   }, [models]);
 
+  const updateActiveChatRuntimeConfig = useCallback((updates) => {
+    if (!activeChatId) {
+      return;
+    }
+
+    setActiveChats((prev) => updateChatById(prev, activeChatId, (chat) => ({
+      ...chat,
+      runtimeConfig: {
+        ...chat.runtimeConfig,
+        ...updates,
+        sessionId: chat.id,
+      },
+    })));
+  }, [activeChatId, setActiveChats]);
+
   // Follow the stand's current route when a chat is restored or the primary
   // recovers. Also handle models that disappear or require login after sign-out.
   useEffect(() => {
@@ -737,7 +755,7 @@ function App() {
     if (target && target !== selectedModel) {
       updateActiveChatRuntimeConfig({ modelId: target });
     }
-  }, [models, selectedModel, activeChatId]);
+  }, [models, selectedModel, activeChatId, updateActiveChatRuntimeConfig]);
 
   // Auto-fallback when the selected KB becomes unavailable.
   useEffect(() => {
@@ -749,7 +767,7 @@ function App() {
     if (fallback) {
       updateActiveChatRuntimeConfig({ knowledgeBaseId: fallback });
     }
-  }, [kbs, selectedKb, activeChatId]);
+  }, [kbs, selectedKb, activeChatId, updateActiveChatRuntimeConfig]);
 
   useEffect(() => {
     if (selectedKb) {
@@ -760,7 +778,7 @@ function App() {
   // Theme switch "flows" across the screen: a circular reveal growing from
   // the clicked control, via the View Transitions API. Browsers without it,
   // reduced-motion users — and frame-rate-capped browsers (Chrome Energy
-  // Saver pins rAF at ~30fps, where the 550ms circle visibly stutters; see
+  // Saver pins rAF at ~30fps, where the expanding circle visibly stutters; see
   // services/frameRate.js) — just get the instant switch.
   const toggleTheme = (event) => {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -782,8 +800,10 @@ function App() {
     // % → from the toggle, on a DPR-2 screen.)
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const x = event?.clientX ?? w - 48;
-    const y = event?.clientY ?? 48;
+    const rect = event?.currentTarget?.getBoundingClientRect();
+    const keyboard = event?.detail === 0 && rect;
+    const x = keyboard ? rect.left + rect.width / 2 : event?.clientX ?? w - 48;
+    const y = keyboard ? rect.top + rect.height / 2 : event?.clientY ?? 48;
     const xPct = (x / w) * 100;
     const yPct = (y / h) * 100;
     // Radius that reaches the farthest corner, as a % of the length circle()
@@ -805,7 +825,7 @@ function App() {
               `circle(${endPct}% at ${xPct}% ${yPct}%)`,
             ],
           },
-          { duration: 550, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' },
+          { duration: 390, easing: 'cubic-bezier(.3, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' },
         );
       })
       .catch(() => { /* transition skipped (rapid toggles) — theme already applied */ });
@@ -818,21 +838,6 @@ function App() {
     setIsSidebarOpen((prev) => !prev);
   };
 
-  const updateActiveChatRuntimeConfig = (updates) => {
-    if (!activeChatId) {
-      return;
-    }
-
-    setActiveChats((prev) => updateChatById(prev, activeChatId, (chat) => ({
-      ...chat,
-      runtimeConfig: {
-        ...chat.runtimeConfig,
-        ...updates,
-        sessionId: chat.id,
-      },
-    })));
-  };
-
   const handleModelChange = (modelId) => {
     // A pick made while a server chat's content is still loading wins over the model its
     // last answer came from (see the load effect).
@@ -843,13 +848,13 @@ function App() {
 
   const handleModelsDropdownOpen = async () => {
     const { models: freshModels } = await refreshModels();
-    setModels((prev) => (modelsSignature(prev) === modelsSignature(freshModels) ? prev : freshModels));
+    setCatalog((prev) => (modelsSignature(prev) === modelsSignature(freshModels) ? prev : freshModels));
   };
 
   const refreshModelsAndApplyState = useCallback(async () => {
     try {
       const { models: freshModels } = await refreshModels();
-      setModels(freshModels);
+      setCatalog(freshModels);
     } catch { /* ignore */ }
   }, []);
 
@@ -1015,6 +1020,12 @@ function App() {
       });
   };
 
+  // Keep the current version and draft during an outage. The picker can
+  // refresh the catalogue or switch versions. Arena has its own candidate pool.
+  const canSendWith = (id) => models.some(m =>
+    isUsable(m) && (isArenaMode || (m.id === id && isAvailable(m))),
+  );
+
   const handleSendMessage = async (text, { retryOf = null } = {}) => {
     const trimmedText = text.trim();
     const targetChatId = activeChatId;
@@ -1038,7 +1049,7 @@ function App() {
       sessionId: targetChat.id,
     };
 
-    if (!requestConfig.modelId) {
+    if (!requestConfig.modelId || !canSendWith(requestConfig.modelId)) {
       return;
     }
 
@@ -1200,7 +1211,7 @@ function App() {
               onSubstitution: () => {
                 sideSources = [];
                 setActiveChats((prev) => updateLastArenaMessageSide(prev, targetChatId, sideKey, (sideState) => ({
-                  ...sideState, content: `⏳ ${i18nLookup('arenaModelSwitched')}`,
+                  ...sideState, content: i18nLookup('arenaModelSwitched'),
                 })));
               },
               onEvent: (event) => {
@@ -1345,7 +1356,7 @@ function App() {
           if (controller.signal.aborted) throw Object.assign(new Error('Stopped'), { code: 'user_stopped' });
           if (fresh.some((m) => m.id === primary && isUsable(m) && isAvailable(m))) {
             modelId = primary;
-            setModels(fresh);
+            setCatalog(fresh);
             setActiveChats((prev) => updateLastMessageInChat(prev, targetChatId, (message) =>
               message?.role === 'assistant' && message.isStreaming && !message.isArena
                 ? { ...message, requestModelId: primary } : message));
@@ -1631,6 +1642,7 @@ function App() {
   // «Настройки»: open on the «О сервисе» menu; pre-fetch the improvement state so
   // the «Данные и конфиденциальность» sub-view is ready when the user drills in.
   const handleOpenSettings = async () => {
+    if (window.matchMedia?.('(max-width: 768px)')?.matches) setIsSidebarOpen(false);
     setIsSettingsOpen(true);
     try {
       const state = await getPrivacySettings();
@@ -1687,7 +1699,7 @@ function App() {
       await deleteServerHistory();
     } catch (error) {
       console.warn('Server history deletion failed', error);
-      return;
+      return false;
     }
     const fresh = createNewChat({
       modelId: resolveModelId(models, localStorage.getItem(PICKED_MODEL_KEY)),
@@ -1706,7 +1718,7 @@ function App() {
       await deleteMyData();
     } catch (error) {
       console.warn('Data deletion failed', error);
-      return;
+      return false;
     }
     auth.logout();
     clearChats();
@@ -1745,6 +1757,7 @@ function App() {
         onSelectChat={(id) => {
           setActiveChatId(id);
           setCurrentView('chat');
+          if (window.matchMedia?.('(max-width: 768px)')?.matches) setIsSidebarOpen(false);
         }}
         onNewChat={handleNewChat}
         onDeleteChat={handleDeleteChat}
@@ -1769,7 +1782,7 @@ function App() {
           theme={theme}
           toggleTheme={toggleTheme}
           isSidebarOpen={isSidebarOpen}
-          models={pickerModels}
+          models={models}
           selectedModel={selectedModel}
           onModelChange={handleModelChange}
           onDropdownOpen={handleModelsDropdownOpen}
@@ -1786,6 +1799,7 @@ function App() {
           (() => {
             const activeChatMessages = activeChat?.messages || [];
             const lastMessage = activeChatMessages[activeChatMessages.length - 1];
+            const routeReady = canSendWith(selectedModel);
             const isGeneratingNow = activeChatId ? generatingChats.has(activeChatId) : false;
             // Couples to the live isArenaMode toggle: turning arena off unblocks the
             // input even on an unvoted bubble (intentional — user explicitly left arena).
@@ -1801,10 +1815,10 @@ function App() {
                 messages={activeChatMessages}
                 isGenerating={isGeneratingNow}
                 onSendMessage={handleSendMessage}
-                onRetry={handleRetryMessage}
+                onRetry={routeReady ? handleRetryMessage : null}
                 onStop={handleStopWaiting}
-                modelsAvailable={models.length > 0}
-                models={models}
+                modelsAvailable={routeReady}
+                models={catalog}
                 kbs={kbs}
                 selectedKb={selectedKb}
                 onKbChange={handleKbChange}

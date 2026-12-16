@@ -16,7 +16,7 @@ const VERSION_ORDER = [RAGU, MENON_11];
 export const LEGACY_VERSIONS = new Set([MENON_10]);
 
 // These are the existing API ids. Only ordinary chat groups them by stand.
-// Arena, historical answers and callers requesting a specific checkpoint keep the full catalogue.
+// Arena keeps distinct eligible ids, and historic answers keep the original catalogue.
 const PRIMARY = 'gemma-4-26B-A4B-it';
 const RESERVE = 'gemma-4-12B-it';
 const CHAT_ROUTES = [RAGU, MENON_11, MENON_10].map((stand) =>
@@ -46,7 +46,8 @@ export const BUILTIN_VERSION_KEYS = {
 export function describeEntry(entry) {
   const id = entry.id;
   if (entry.stand_id) {
-    const llmId = entry.llm_id ?? id;
+    const suffix = '@' + entry.stand_id;
+    const llmId = entry.llm_id ?? (id.endsWith(suffix) ? id.slice(0, -suffix.length) : id);
     return {
       standId: entry.stand_id,
       standName: entry.stand_name ?? entry.backend_name ?? entry.stand_id,
@@ -59,7 +60,7 @@ export function describeEntry(entry) {
   const at = id.lastIndexOf('@');
   if (at > 0) {
     const suffix = id.slice(at + 1);
-    if (suffix === MENON_11 || entry.provider === 'external') {
+    if (VERSION_ORDER.includes(suffix) || entry.provider === 'external') {
       standId = suffix;
       llmId = id.slice(0, at);
     }
@@ -97,15 +98,17 @@ export function versionName(group, t) {
 }
 
 export function versionModelName(entry) {
-  const gemma = 'gemma-4-12B-it';
-  if (Object.hasOwn(BUILTIN_VERSION_KEYS, entry.standId)
-      && (entry.llmId === gemma || entry.llmId === `${gemma}@${entry.standId}`)) return '';
-  return entry.llmName;
+  if (!Object.hasOwn(BUILTIN_VERSION_KEYS, entry.standId)) return entry.llmName;
+  return knownLlmName(entry.llmId) ?? entry.llmName;
 }
 
-export function versionModelLabel(entry, t, { showModel = false } = {}) {
-  const model = showModel ? knownLlmName(entry.llmId) ?? entry.llmName : versionModelName(entry);
-  return [versionName(entry, t), model].filter(Boolean).join(' · ');
+export function versionModelLabel(entry, t) {
+  return [versionName(entry, t), versionModelName(entry)].filter(Boolean).join(' · ');
+}
+
+// Keep the full catalogue for historical labels, but don't route new turns to retired versions.
+export function chatModels(catalog) {
+  return catalog.filter(m => !LEGACY_VERSIONS.has(describeEntry(m).standId));
 }
 
 export const isUsable = (entry) => !entry.requires_auth;

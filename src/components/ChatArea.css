@@ -1,6 +1,6 @@
 /* Slow / overload / retry affordances (graceful overload UX) */
 .slow-warning-banner {
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     opacity: 0.75;
     margin: 0.25rem 0;
 }
@@ -12,7 +12,7 @@
     flex-wrap: wrap;
 }
 .retry-load {
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     opacity: 0.8;
 }
 
@@ -26,7 +26,7 @@
     align-items: flex-start;
     gap: 0.6rem;
     margin: 0.35rem 0 0.5rem;
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     color: var(--text-secondary);
 }
 .message-notice-row {
@@ -47,11 +47,11 @@
 .message-notice.error {
     width: 100%;
     padding: 0.8rem 0.95rem;
-    border-radius: 12px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     color: var(--text-primary);
-    font-size: 0.92rem;
+    font-size: var(--font-ui);
     line-height: 1.5;
 }
 .message-notice.error .message-notice-icon {
@@ -70,9 +70,9 @@
     align-items: center;
     gap: 0.4rem;
     padding: 0.35rem 0.85rem;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     font-weight: 500;
     color: var(--text-secondary);
     background: var(--bg-secondary);
@@ -98,6 +98,19 @@
     gap: 0;
     min-width: 0;
 }
+.expandable {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 205ms var(--ease-out), opacity 160ms ease-out;
+}
+.expandable[aria-hidden=true] {
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+.expandable > div { min-height: 0; overflow: hidden; }
+.sources-list li.source-group { gap: 0; }
+
 .source-group-head {
     display: flex;
     /* Like a single source link: the icon on the first line of a long title. */
@@ -112,13 +125,13 @@
     cursor: pointer;
     font: inherit;
     text-align: left;
-    color: var(--accent-color, #17c0e9);
+    color: var(--link);
 }
 .source-group-head .sources-link-icon {
-    margin-top: calc((1.45em - 13px) / 2);
+    margin-top: calc((1.45em - 14px) / 2);
 }
 .source-group-title {
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     font-weight: 500;
     min-width: 0;
     overflow: hidden;
@@ -136,16 +149,16 @@
     text-decoration: underline;
 }
 .source-group-head:focus-visible {
-    outline: 2px solid var(--accent-color, #17c0e9);
+    outline: 2px solid var(--link);
     outline-offset: 2px;
     border-radius: 4px;
 }
 .source-group-count {
     font-size: 0.68rem;
     font-weight: 700;
-    color: var(--accent-color, #17c0e9);
-    background: rgba(23, 192, 233, 0.12);
-    border-radius: 999px;
+    color: var(--link);
+    background: var(--accent-soft);
+    border-radius: var(--radius-xs);
     padding: 0.05rem 0.4rem;
     font-variant-numeric: tabular-nums;
 }
@@ -153,7 +166,7 @@
     color: var(--text-tertiary);
     margin-left: auto;
     flex-shrink: 0;
-    transition: transform 0.18s ease;
+    transition: transform var(--icon-change) var(--ease-settle);
 }
 .source-group.open .source-group-chevron {
     transform: rotate(180deg);
@@ -170,16 +183,20 @@
 /* Subtle row highlight on the revealed links (they inherit accent colour +
    ellipsis from `.sources-list a`). */
 .source-group-links li {
-    border-radius: 6px;
+    border-radius: var(--radius-xs);
     padding: 0.22rem 0.4rem;
     margin: 0 -0.4rem;
     transition: background 0.12s ease;
 }
 .source-group-links li:hover {
-    background: rgba(23, 192, 233, 0.10);
+    background: var(--accent-soft);
 }
 
 .chat-container {
+    container-type: inline-size;
+    --chat-gutter: var(--page-gutter);
+    --action-size: 32px;
+    --radius-action: 9px;
     flex: 1;
     min-height: 0;
     display: flex;
@@ -191,26 +208,11 @@
 .chat-container.empty-state {
     justify-content: center;
     align-items: center;
-    /* Anchor for the absolutely-positioned greeting (see below). */
-    position: relative;
+    gap: 32px;
+    padding-bottom: clamp(28px, 9vh, 96px);
 }
-
-/* Welcome screen: center the INPUT BOX itself on the vertical midline (not
-   the greeting+input group, which left the box sitting low). The greeting is
-   lifted out of flow so only the input wrapper participates in centering. */
-.chat-container.empty-state .empty-chat-hero {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(50% + 2rem);
-    padding: 0 1rem;
-}
-
-/* The wrapper holds the box AND the disclaimer caption + an asymmetric bottom
-   pad, so centering the wrapper puts the box ~24px high. Nudge it down so the
-   visible box lands on the exact midline. */
-.chat-container.empty-state .chat-input-wrapper.centered {
-    transform: translateY(24px);
+@media (pointer: coarse) {
+    .chat-container { --action-size: 40px; --radius-action: var(--radius-control); }
 }
 
 .chat-messages {
@@ -221,7 +223,7 @@
        scrolls inside its own box. */
     overflow-x: hidden;
     overscroll-behavior-y: contain;
-    padding: 2rem 1rem;
+    padding: 32px var(--chat-gutter) 12px;
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -230,72 +232,36 @@
 }
 
 .empty-chat-hero {
-    /* Logo + heading on one line: the brand mark sits just left of the
-       question, no container/disc behind it. Baseline alignment + the nudge
-       below put the robot's real ink-bottom on the text baseline. */
     display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: center;
-    color: var(--text-secondary);
-    text-align: left;
-    gap: 0.3rem;
-    margin-bottom: 2rem;
-    animation: fadeIn 0.4s ease;
-    width: 100%;
-}
-
-.empty-chat-mark {
-    flex-shrink: 0;
-    display: block;
-    /* The robot ink fills only the top ~78% of the SVG (22% empty at the
-       bottom). With baseline alignment the img's box-bottom would land on the
-       baseline, floating the robot up; push it down by the empty 22% so the
-       ink-bottom — where the robot actually ends — meets the letters'
-       baseline. 8.7px ≈ 0.223 × 39px. */
-    transform: translateY(8.7px);
-    /* Trim the SVG's ~11% side padding so the visual gap to the heading is
-       the flex gap, not gap + transparent margin. */
-    margin-left: -4px;
-    margin-right: -4px;
-}
-
-.empty-chat-hero h2 {
-    font-size: 1.8rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-/* On a phone the heading takes two lines; a logo hanging off its first line looked
-   misplaced. Stack them instead: the logo centred above a centred heading. */
-@media (max-width: 600px) {
-    .empty-chat-hero:not(.conversation-loading-hero) {
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        gap: 0.6rem;
-    }
-    .empty-chat-hero:not(.conversation-loading-hero) .empty-chat-mark {
-        transform: none;
-        margin: 0;
-        width: 48px;
-        height: 48px;
-    }
-    .empty-chat-hero h2 {
-        font-size: 1.55rem;
-        line-height: 1.3;
-    }
-}
-
-/* A restored chat whose content hasn't been fetched yet (see App.jsx's
-   activeChatStillLoading). Center the icon against the text instead of the
-   baseline alignment the welcome hero uses for its logo + heading pair. */
-.conversation-loading-hero {
     align-items: center;
+    justify-content: center;
+    gap: .18em;
+    width: 100%;
+    padding: 0 var(--chat-gutter);
+    font-size: clamp(1.25rem, 5.85cqi, 1.625rem);
 }
-
+.empty-chat-mark {
+    /* The head is centred in the original SVG. Its antenna extends
+       above the caps and the artboard includes 11% padding either side. */
+    width: 1.4em;
+    height: 1.4em;
+    flex-shrink: 0;
+    margin-inline-start: -.15em;
+    transform: translateY(-.04em);
+}
+.empty-chat-hero h2 {
+    font-size: inherit;
+    font-weight: 600;
+    letter-spacing: -.032em;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+@container (min-width: 40rem) {
+    .empty-chat-hero { font-size: clamp(1.625rem, 3.6cqi, 2rem); }
+}
+.conversation-loading-hero { gap: .45em; }
 .conversation-loading-icon {
-    color: var(--text-tertiary);
+    color: var(--primary);
     flex-shrink: 0;
 }
 
@@ -306,29 +272,31 @@
 /* Base message wrapper */
 .message-wrapper {
     width: 100%;
-    max-width: 850px;
+    max-width: var(--chat-width);
     margin: 0 auto;
     position: relative;
-    animation: fadeIn 0.3s ease;
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
+/* The message list can have a classic scrollbar. Match the composer by
+   measuring the column against their common parent, before the scrollbar. */
+@supports (width: 1cqw) {
+    /* Reserve the gutters in the row itself. A second right padding on
+       the scroller would count the width of a non-overlay scrollbar twice. */
+    .chat-messages { padding-inline: 0; }
+    .message-wrapper {
+        --column: var(--chat-width);
+        width: calc(100cqw - 2 * var(--chat-gutter));
+        margin-inline-start: max(var(--chat-gutter), calc((100cqw - var(--column)) / 2));
+        margin-inline-end: 0;
     }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    .message-wrapper.arena { --column: 74rem; }
 }
 
 /* ---- USER message: right-aligned compact bubble ---- */
 .message-wrapper.user {
     display: flex;
     justify-content: flex-end;
-    padding: 0.4rem 1rem;
+    padding: 0;
 }
 
 /* The question and, under it, its copy button (right-aligned like the bubble). */
@@ -336,7 +304,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    max-width: 75%;
+    max-width: min(86%, 36rem);
     min-width: 0;
 }
 
@@ -350,11 +318,11 @@
 
 .message-bubble-user {
     max-width: 100%;
-    padding: 0.75rem 1.1rem;
-    border-radius: 1.25rem 1.25rem 0.25rem 1.25rem;
+    padding: 11px 18px;
+    border-radius: var(--radius-panel) var(--radius-panel) var(--radius-xs) var(--radius-panel);
     background-color: var(--msg-user-bg);
     color: var(--text-primary);
-    font-size: 0.95rem;
+    font-size: 1rem;
     line-height: 1.55;
     word-break: break-word;
 }
@@ -366,13 +334,13 @@
 
 /* ---- ASSISTANT message: full-width, article-style, no bubble ---- */
 .message-wrapper.assistant {
-    padding: 1rem 1rem;
+    padding: 0 0 24px;
 }
 
 .message-content {
     width: 100%;
     min-width: 0;
-    font-size: 0.95rem;
+    font-size: 1rem;
 }
 
 .message-meta-row {
@@ -386,11 +354,11 @@
     display: inline-flex;
     align-items: center;
     padding: 0.2rem 0.55rem;
-    border-radius: 999px;
+    border-radius: var(--radius-xs);
     background-color: var(--bg-tertiary);
     border: 1px solid var(--border-color);
     color: var(--text-secondary);
-    font-size: 0.78rem;
+    font-size: var(--font-caption);
     font-weight: 600;
     line-height: 1.4;
 }
@@ -407,7 +375,7 @@
     overflow-x: auto;
     margin: 0.75rem 0;
     border: 1px solid var(--border-color);
-    border-radius: 10px;
+    border-radius: var(--radius-control);
 }
 .message-markdown .table-scroll table {
     border-collapse: collapse;
@@ -438,31 +406,34 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-start;
     gap: 0.25rem 0.75rem;
     margin-top: 0.5rem;
 }
 
-/* An open feedback comment takes the whole width; the model label moves under it
-   instead of squeezing the box or pushing past the screen edge. */
-.message-footer .message-actions-bar:has(.feedback-comment-row),
-.message-footer .message-actions-bar:has(.feedback-status) {
-    flex-basis: 100%;
+/* Keep the model alongside the rating while the editor or confirmation is
+   open. Only those two elements move to a new line. */
+.message-footer:has(.feedback-comment-row, .feedback-status) {
+    column-gap: 2px;
 }
-
-/* The thumbs sit on the copy button's line and the comment box on the next one,
-   full width: the feedback block lays its parts out in the actions bar itself. */
+.message-footer .message-actions-bar:has(.feedback-comment-row, .feedback-status),
 .message-actions-bar > .message-feedback {
     display: contents;
 }
+.message-footer :is(.feedback-comment-row, .feedback-status) {
+    order: 1;
+}
+.message-footer .feedback-status { margin-top: 4px; }
 
 .message-model-label {
     margin-left: auto;
-    font-size: 0.72rem;
-    color: var(--text-tertiary);
-    opacity: 0.6;
-    user-select: none;
-    white-space: nowrap;
+    font-size: var(--font-caption);
+    color: var(--text-muted);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    text-align: right;
+    text-wrap: balance;
+    font-variant-numeric: tabular-nums;
 }
 
 /* Actions bar for assistant */
@@ -470,13 +441,14 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 2px;
     min-width: 0;
-    min-height: 28px;
+    min-height: var(--action-size);
     opacity: 0;
     transition: opacity 0.2s ease;
 }
 
+.message-actions-bar:focus-within,
 .message-wrapper.assistant:hover .message-actions-bar {
     opacity: 1;
 }
@@ -489,41 +461,41 @@
 }
 
 /* ── Entrance animations ─────────────────────────────────────────────────── */
-/* Chat switch: the keyed .chat-messages remounts and fades in as one block. */
-.chat-messages {
-    animation: chatViewIn 0.22s ease;
-}
-
+/* A list fades once on a chat change. Only the new turn moves. */
+.chat-messages { animation: surfaceFade 170ms ease-out; }
 .empty-chat-hero {
-    animation: chatViewIn 0.25s ease;
+    animation: contentEnter 200ms var(--ease-out);
 }
-
-@keyframes chatViewIn {
-    from {
-        opacity: 0;
-        transform: translateY(6px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.message-wrapper:last-child, .message-wrapper.user:nth-last-child(2) {
+    animation: contentEnter 180ms var(--ease-out);
 }
-
-/* New messages (yours and the assistant's placeholder) pop in gently. */
-.message-wrapper {
-    animation: messageIn 0.2s ease;
+.message-wrapper.arena { max-width: 74rem; }
+.arena-column {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    flex-direction: column;
+    overflow-x: auto;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-color);
+    padding: clamp(14px, 2vw, 24px);
+    transition: background-color 180ms, border-color 180ms;
 }
-
-@keyframes messageIn {
-    from {
-        opacity: 0;
-        transform: translateY(4px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.arena-column.winner { border-color: var(--primary); background: var(--accent-soft); }
+.arena-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    font-size: var(--font-ui);
+    overflow-wrap: anywhere;
 }
+.arena-winner { display: inline-flex; gap: 6px; align-items: center; font-size: var(--font-small); }
+.arena-winner svg { color: var(--primary); }
 
 /* Keep the bar visible when feedback is active (the given thumb shouldn't
    vanish when the cursor leaves), while a rating is in flight or its thanks /
@@ -540,14 +512,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 0.4rem;
+    width: var(--action-size);
+    height: var(--action-size);
+    border-radius: var(--radius-action);
     background: none;
     border: none;
     color: var(--text-tertiary);
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: color var(--icon-response), background-color var(--icon-response), transform var(--icon-press) var(--ease-out);
 }
 
 .copy-btn:hover {
@@ -556,28 +528,24 @@
 }
 
 .text-green-500 {
-    color: var(--success-strong, #10b981);
+    color: var(--success-strong);
 }
 
 .chat-input-wrapper {
     flex-shrink: 0;
     width: 100%;
-    padding: 1rem;
-    padding-bottom: 2rem;
+    padding: 12px var(--chat-gutter) 18px;
     background: linear-gradient(to top, var(--bg-primary) 70%, transparent);
-    transition: all 0.3s ease;
+    transition: transform 190ms var(--ease-out);
 }
 
 .chat-input-wrapper.centered {
     background: transparent;
-    max-width: 900px;
+    padding-block: 0;
 }
 
 @media (max-width: 768px), (hover: none) and (pointer: coarse) {
-    .chat-container.empty-state {
-        justify-content: flex-end;
-    }
-
+    .chat-container.empty-state { justify-content: flex-end; gap: 0; padding-bottom: 0; }
     .chat-container.empty-state .empty-chat-hero {
         position: static;
         flex: 1;
@@ -587,13 +555,23 @@
         overflow: hidden;
     }
 
-    .chat-container.empty-state .chat-input-wrapper.centered {
-        transform: none;
-    }
-
-    .chat-input-wrapper {
-        padding: 0.375rem 0.5rem 0.25rem;
-    }
+    .chat-input-wrapper, .chat-input-wrapper.centered { padding: 8px var(--chat-gutter) max(10px, env(safe-area-inset-bottom)); }
+    .chat-messages { padding-top: 20px; }
+    .message-wrapper.assistant { padding-bottom: 18px; }
+    .message-footer { column-gap: 6px; }
+    .message-bubble-user { padding: 10px 15px; }
+}
+/* Leave some space below the picker on short screens, with no layout
+   movement when the menu opens. */
+@media (max-width: 768px) and (min-height: 540px) and (max-height: 646px) {
+    .chat-container.empty-state .empty-chat-hero { padding-top: calc(646px - 100dvh); }
+}
+@media (min-width: 769px) and (max-height: 720px) {
+    .chat-container.empty-state { padding-bottom: 24px; }
+}
+@media (min-width: 769px) and (max-height: 540px) {
+    .chat-container.empty-state { gap: 16px; padding-bottom: 8px; }
+    .empty-chat-hero { font-size: 1.5rem; }
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -602,7 +580,7 @@
 .think-block {
     border: 1px solid var(--border-color);
     border-left: 3px solid var(--text-tertiary);
-    border-radius: 0.5rem;
+    border-radius: var(--radius-sm);
     margin-bottom: 0.75rem;
     background-color: var(--bg-secondary);
     overflow: hidden;
@@ -617,7 +595,7 @@
     background: none;
     border: none;
     cursor: pointer;
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     font-weight: 500;
     color: var(--text-secondary);
     transition: background-color 0.15s;
@@ -637,7 +615,7 @@
     margin-left: auto;
     flex-shrink: 0;
     color: var(--text-tertiary);
-    transition: transform 0.25s ease;
+    transition: transform var(--icon-change) var(--ease-settle);
 }
 
 .think-block.open .think-chevron {
@@ -646,66 +624,45 @@
 
 .think-content {
     padding: 0.65rem 1rem 0.75rem;
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     line-height: 1.6;
     color: var(--text-secondary);
     font-style: italic;
     border-top: 1px solid var(--border-color);
-    animation: fadeIn 0.2s ease;
 }
 
 /* ══════════════════════════════════════════════════════════
    Agent Pipeline Thinking Block
    ══════════════════════════════════════════════════════════ */
-.agent-thinking-block {
-    border: 1px solid var(--border-color);
-    border-left: 3px solid var(--accent-primary, #17c0e9);
-    border-radius: 0.5rem;
-    margin-bottom: 0.75rem;
-    background-color: var(--bg-secondary);
-    overflow: hidden;
-    transition: border-color 0.3s ease;
-}
-
-/* The accent border is for a running answer: once nothing runs — finished,
-   stopped or failed — it greys. */
-.agent-thinking-block.complete,
-.agent-thinking-block.stopped {
-    border-left-color: var(--text-tertiary);
-}
-
+.agent-thinking-block { margin-bottom: 6px; }
 .agent-thinking-summary {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.55rem 0.85rem;
-    background: none;
-    border: none;
-    cursor: pointer;
-    font-size: 0.85rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-    transition: background-color 0.15s;
+    gap: 7px;
+    min-height: 32px;
+    max-width: 100%;
+    padding: 5px 8px;
+    margin-left: -8px;
+    border-radius: var(--radius-sm);
+    font-size: .9375rem;
+    line-height: 1.4;
+    color: var(--text-muted);
     text-align: left;
+    transition: color 150ms, background-color 150ms;
 }
-
-.agent-thinking-summary:hover {
-    background-color: var(--bg-tertiary);
+.agent-thinking-block:is(.running,.complete) .agent-thinking-summary {
+    gap: 4px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
 }
-
-.agent-thinking-icon {
-    flex-shrink: 0;
-    color: var(--accent-primary, #17c0e9);
+.agent-thinking-summary:is(:focus-visible, [aria-expanded=true]) { color: var(--text-primary); }
+@media (hover: hover) {
+    .agent-thinking-summary:hover { color: var(--text-primary); }
 }
-
-.agent-thinking-icon.complete {
-    color: var(--text-tertiary);
+@media (pointer: coarse) {
+    .agent-thinking-summary { min-height: 40px; }
 }
-
-.agent-thinking-icon.spinning {
-    animation: agentSpin 1s linear infinite;
-}
+.agent-thinking-icon { flex-shrink: 0; color: var(--primary); }
 
 @keyframes agentSpin {
     from { transform: rotate(0deg); }
@@ -713,131 +670,102 @@
 }
 
 .agent-thinking-chevron {
-    margin-left: auto;
     flex-shrink: 0;
-    color: var(--text-tertiary);
-    transition: transform 0.25s ease;
+    color: currentColor;
+    transition: transform var(--icon-change) var(--ease-settle), color var(--icon-response);
 }
 
 .agent-thinking-block.open .agent-thinking-chevron {
-    transform: rotate(180deg);
+    color: var(--primary);
+    transform: rotate(90deg);
 }
 
-.agent-thinking-stages {
-    padding: 0.4rem 0.85rem 0.6rem;
-    border-top: 1px solid var(--border-color);
-    animation: fadeIn 0.2s ease;
+.agent-thinking-stages { margin: 4px 0 14px; }
+.agent-thinking-stages:empty { margin: 0; }
+.agent-stage-list {
+    max-width: 31rem;
+    overflow: clip;
+    list-style: none;
+    padding: 0;
+    margin: 0;
 }
-
 .agent-stage-row {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.25rem 0;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    animation: fadeIn 0.25s ease;
-}
-
-.agent-stage-row.complete {
-    color: var(--text-tertiary);
-}
-
-.agent-stage-row.running {
-    color: var(--text-primary);
-    font-weight: 500;
-}
-
-.agent-stage-row.failed {
-    color: #ef4444;
-}
-
-/* Cut off by a stop or a failure: static and muted, with a stop mark — never the
-   running look. */
-.agent-stage-row.interrupted {
-    color: var(--text-tertiary);
-}
-
-.agent-stage-row.skipped {
-    color: var(--text-tertiary);
-    opacity: 0.6;
-}
-
-.agent-stage-icon {
-    display: flex;
-    align-items: center;
-    width: 16px;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.agent-stage-icon .spinning {
-    animation: agentSpin 1s linear infinite;
-}
-
-.agent-stage-label {
-    flex-shrink: 0;
-}
-
-.agent-stage-shimmer {
-    flex: 1;
-    min-width: 0;
-}
-
-.agent-stage-shimmer .loading-phrase {
-    font-size: 0.75rem;
-    padding-top: 0;
-}
-
-.agent-stage-duration {
-    font-size: 0.72rem;
-    color: var(--text-tertiary);
-    font-variant-numeric: tabular-nums;
-    padding: 0.1rem 0.4rem;
-    background: var(--bg-tertiary);
-    border-radius: 0.25rem;
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.agent-header-shimmer {
-    background: linear-gradient(
-        90deg,
-        var(--text-secondary) 0%,
-        var(--text-primary) 30%,
-        var(--text-secondary) 50%,
-        var(--text-secondary) 100%
-    );
-    background-size: 800px 100%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    animation: shimmer 2s linear infinite;
-}
-
-.agent-stage-detail-block {
-    width: 100%;
-    padding: 0.2rem 0 0.15rem 1.6rem;
-    font-size: 0.72rem;
-    color: var(--text-tertiary);
-    line-height: 1.45;
-}
-
-.agent-stage-detail-line {
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-.agent-thinking-content {
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border-color);
-    font-size: 0.8rem;
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: .75rem;
+    padding: .4375rem 0 .4375rem 1.625rem;
+    font-size: 1rem;
     line-height: 1.5;
     color: var(--text-secondary);
-    font-style: italic;
 }
+
+/* Centres follow the first line of each label, including when the label
+   wraps or a step has extra information. The line ends at the last dot. */
+.agent-stage-row:is(.complete,.running)::before,
+.agent-stage-icon {
+    position: absolute;
+    left: .53125rem;
+    top: 1.1875rem;
+    transform: translate(-50%, -50%);
+}
+.agent-stage-row:is(.complete,.running)::before {
+    content: '';
+    width: .4375rem;
+    height: .4375rem;
+    border-radius: 50%;
+    background: var(--text-muted);
+    opacity: .7;
+    transition: background-color var(--icon-change), opacity var(--icon-change);
+}
+.agent-stage-row:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    left: .5rem;
+    top: 1.625rem;
+    bottom: -.75rem;
+    width: 1px;
+    background: var(--border-color);
+}
+.agent-stage-row.running { color: var(--text-primary); font-weight: 500; }
+.agent-stage-row.failed { color: var(--danger); }
+.agent-stage-row:is(.interrupted, .skipped) { color: var(--text-muted); }
+.agent-stage-row.running::before {
+    background: var(--primary);
+    opacity: 1;
+}
+.agent-thinking-block.running .agent-stage-row.running {
+    animation: surfaceFade 420ms ease-out;
+}
+.agent-thinking-block.running :is(.agent-stage-detail-block, .agent-stage-duration) {
+    animation: surfaceFade var(--icon-change) ease-out;
+}
+.agent-stage-label { overflow-wrap: anywhere; }
+.agent-stage-duration {
+    color: var(--text-muted);
+    font-size: .9375rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.agent-stage-detail-block {
+    grid-column: 1 / -1;
+    margin-top: .25rem;
+    font-size: var(--font-ui);
+    line-height: 1.5;
+    color: var(--text-muted);
+}
+.agent-stage-detail-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.agent-thinking-content {
+    font-size: .9375rem;
+    line-height: 1.6;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+}
+.agent-stage-list + .agent-thinking-content { margin-top: .75rem; }
 
 /* ══════════════════════════════════════════════════════════
    Sources block
@@ -846,12 +774,12 @@
     margin-top: 1rem;
     padding: 0.75rem 1rem;
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--bg-secondary, rgba(0, 0, 0, 0.02));
 }
 
 .sources-header {
-    font-size: 0.8rem;
+    font-size: var(--font-small);
     font-weight: 600;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -872,7 +800,7 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
-    font-size: 0.85rem;
+    font-size: var(--font-ui);
     /* Let flex rows shrink so long, nowrap URLs truncate (ellipsis) instead of
        widening the row past the card. Needed on every flex ancestor of the link. */
     min-width: 0;
@@ -891,7 +819,7 @@
     align-items: flex-start;
     gap: 0.4rem;
     min-width: 0;
-    color: var(--accent-color, #17c0e9);
+    color: var(--link);
     text-decoration: none;
     line-height: 1.45;
 }
@@ -918,55 +846,75 @@
 /* ══════════════════════════════════════════════════════════
    Loading phrase with shimmer gradient
    ══════════════════════════════════════════════════════════ */
-@keyframes shimmer {
-    0%   { background-position: -400px 0; }
-    100% { background-position:  400px 0; }
+/* A fixed-size sweep keeps the highlight aligned across both text layers
+   even when a short label dissolves into a much longer one. */
+@keyframes statusSweep {
+    from { background-position: -330px 50%; }
+    to { background-position: 90px 50%; }
 }
-
-@keyframes phraseIn {
-    from { opacity: 0; transform: translateY(4px); }
-    to   { opacity: 1; transform: translateY(0); }
-}
-
-.loading-phrase {
+.loading-phrase, .summary-label {
+    position: relative;
     display: inline-block;
-    font-size: 0.92rem;
+    max-width: 100%;
+}
+.loading-phrase {
+    color: var(--text-secondary);
     font-weight: 500;
-    padding-top: 0.35rem;
-
-    /* Shimmer text */
-    background: linear-gradient(
-        90deg,
-        var(--text-tertiary) 0%,
-        var(--text-secondary) 30%,
-        var(--text-tertiary) 50%,
-        var(--text-tertiary) 100%
-    );
-    background-size: 800px 100%;
-    background-clip: text;
-    -webkit-background-clip: text;
-    color: transparent;
-    -webkit-text-fill-color: transparent;
-    animation: shimmer 2s linear infinite;
-
-    transition: opacity 0.35s ease, transform 0.35s ease;
 }
-
-.loading-phrase.visible {
-    opacity: 1;
-    transform: translateY(0);
-    animation: shimmer 2s linear infinite, phraseIn 0.35s ease;
+.agent-thinking-summary .summary-label,
+.agent-thinking-summary .loading-phrase {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
 }
-
-.loading-phrase.hidden {
+.status-current { display: block; }
+.agent-thinking-summary .status-current {
+    overflow: hidden;
+    text-overflow: inherit;
+}
+.status-previous {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: max-content;
     opacity: 0;
-    transform: translateY(-4px);
-    animation: none;
+    color: var(--text-muted);
+    pointer-events: none;
+    user-select: none;
+}
+.status-previous::before { content: attr(data-label); }
+.agent-stage-label :is(.summary-label, .loading-phrase) { display: block; }
+.agent-stage-label .status-previous { max-width: 100%; }
+.arena-column .loading-phrase { font-size: .9375rem; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+    @supports (background-clip: text) or (-webkit-background-clip: text) {
+        .progress-text, .loading-phrase .status-previous {
+            background: linear-gradient(100deg,
+                var(--text-muted) 29%, var(--text-primary) 50%, var(--text-muted) 71%
+            ) 0 50% / 420px 100% repeat-x;
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            animation: statusSweep 2.9s linear infinite;
+        }
+    }
 }
 
 /* ══════════════════════════════════════════════════════════
    Arena Voting Buttons
    ══════════════════════════════════════════════════════════ */
+.arena-round-invalid {
+    display: flex;
+    gap: 8px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    font-size: var(--font-ui);
+}
+.arena-round-invalid svg { margin-top: 3px; }
 .arena-vote-primary {
     margin-top: 1rem;
     display: flex;
@@ -974,60 +922,34 @@
 }
 
 .vote-btn {
-    border: none;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.2s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.4rem;
+    gap: 6px;
+    min-height: var(--row-height);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 8px 12px;
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    font-size: var(--font-ui);
+    font-weight: 500;
+    transition: background-color 150ms, border-color 150ms, transform 120ms;
 }
-
-.vote-btn:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-.vote-btn-primary {
-    padding: 0.75rem 1.5rem;
-    border-radius: 12px;
-    background-color: var(--primary);
-    color: white;
-    font-size: 1.05rem;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-    width: 100%;
-}
-
-.vote-btn-primary:hover:not(:disabled) {
-    background-color: var(--primary-hover, #50ddff);
-    transform: translateY(-2px);
-    box-shadow: 0 6px 8px -1px rgba(0, 0, 0, 0.15);
-}
-
-.vote-btn-primary:active:not(:disabled) {
-    transform: translateY(0);
-    box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-}
-
+.vote-btn:disabled { opacity: .6; cursor: not-allowed; }
+.vote-btn-primary { width: 100%; }
+.vote-btn:hover:enabled { background: var(--bg-tertiary); border-color: var(--text-muted); }
+.vote-btn:active:enabled { transform: scale(.985); }
 .arena-vote-secondary {
     display: flex;
     justify-content: center;
-    gap: 1rem;
-    margin-top: 1rem;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
 }
-
-.vote-btn-secondary {
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    background-color: var(--surface-3);
-    color: var(--text-1);
-    font-size: 0.9rem;
-}
-
-.vote-btn-secondary:hover:not(:disabled) {
-    background-color: var(--sidebar-hover);
-    transform: translateY(-1px);
+.vote-btn-secondary { border-color: transparent; color: var(--text-secondary); }
+@media (max-width: 440px) {
+    .vote-btn-secondary { padding-inline: 6px; font-size: var(--font-small); }
 }
 
 /* The vote being sent keeps full strength while the other buttons dim as disabled. */
@@ -1039,7 +961,7 @@
 /* «Голос учтён: «…».» + the thanks, or the error with «Повторить», under the round. */
 .arena-vote-status {
     margin-top: 1rem;
-    font-size: 0.9rem;
+    font-size: var(--font-ui);
 }
 
 /* ══════════════════════════════════════════════════════════
@@ -1079,7 +1001,7 @@
     }
 
     .arena-scroll .arena-column {
-        flex: 0 0 90% !important;
+        flex: 0 0 92%;
         scroll-snap-align: center;
         min-width: 0;
     }
@@ -1101,7 +1023,7 @@
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background-color: var(--border);
+        background-color: var(--border-color);
         transition: background-color 0.2s, transform 0.2s;
     }
 
@@ -1117,8 +1039,10 @@
 
 @media (max-width: 768px) {
     .arena-swipe-hint {
-        display: inline-block;
-        font-size: 0.7rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: var(--font-caption);
         color: var(--text-secondary, var(--text-2));
         opacity: 0.85;
         margin-left: 0.5rem;
@@ -1130,23 +1054,4 @@
         25% { transform: translateX(-4px); opacity: 1; }
         75% { transform: translateX(4px); opacity: 1; }
     }
-}
-
-/* Unified reasoning block: the rotating phrase becomes the collapsed header
-   label while running, so it must sit inline (not as a centered block). */
-.agent-thinking-summary .loading-phrase {
-  margin: 0;
-  /* One line whatever the phrase: a long phrase that wrapped on a phone grew the
-     header by a line and shook the whole answer below it every few seconds. */
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  /* The base .loading-phrase carries padding-top: 0.35rem for its standalone
-     use; here it is a flex item in an align-items:center row, so that padding
-     pushes the shimmer text below the spinner/chevron. Zero it and let flex
-     center it against the icon. */
-  padding-top: 0;
-  line-height: 1.2;
-  text-align: left;
 }

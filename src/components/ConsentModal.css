@@ -1,126 +1,22 @@
-.consent-modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(10, 12, 16, 0.55);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1100; /* a gate: above the regular modals (1000) */
-    padding: 1rem;
-    animation: consentModalFadeIn 0.15s ease;
-}
-
-@keyframes consentModalFadeIn {
-    from { opacity: 0; }
-    to { opacity: 1; }
-}
-
-.consent-modal-card {
-    position: relative;
-    width: min(460px, 100%);
-    max-height: calc(100vh - 2rem); /* overlay has 1rem padding top+bottom */
-    overflow-y: auto;
-    background: var(--bg-primary);
-    border: 1px solid var(--border-color);
-    border-radius: 1rem;
-    box-shadow: var(--shadow-lg);
-    padding: 1.4rem 1.5rem 1.25rem;
-    animation: consentModalIn 0.18s ease;
-}
-
-@keyframes consentModalIn {
-    from { opacity: 0; transform: translateY(8px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.consent-modal-close {
-    position: absolute;
-    top: 0.6rem;
-    right: 0.6rem;
-    width: 30px;
-    height: 30px;
-}
-
-.consent-modal-title {
-    font-size: 1.15rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0 0 0.75rem;
-    padding-right: 1.5rem; /* leave room for the close button when dismissible */
-}
-
-.consent-modal-intro,
-.consent-modal-grant {
-    font-size: 0.85rem;
+.consent-modal-overlay { z-index: 1100; }
+.consent-modal-card { --dialog-width: 480px; }
+.consent-modal-close + .consent-modal-title { padding-right: 38px; }
+.consent-modal-intro, .consent-modal-grant {
+    color: var(--text-secondary);
     line-height: 1.55;
-    color: var(--text-secondary);
-    margin: 0 0 0.8rem;
+    margin-top: 14px;
 }
-
-.consent-modal-grant {
-    margin-bottom: 1.2rem; /* last paragraph before the actions row */
-}
-
-.consent-modal-intro a,
-.consent-modal-grant a {
-    color: var(--accent-primary);
-    text-decoration: none;
-}
-
-.consent-modal-intro a:hover,
-.consent-modal-grant a:hover {
-    text-decoration: underline;
-}
-
-.consent-modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.6rem;
-}
-
-.consent-modal-defer,
-.consent-modal-continue {
-    padding: 0.6rem 1.1rem;
-    border-radius: 0.6rem;
-    font-size: 0.9rem;
-    font-weight: 500;
-    border: 1px solid var(--border-color);
-    transition: all 0.15s ease;
-}
-
-/* Muted, unobtrusive defer (left) — grey text, no border. */
+.consent-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 .consent-modal-defer {
-    background: transparent;
-    color: var(--text-tertiary);
-    border: none;
-}
-
-.consent-modal-defer:hover {
-    background: var(--bg-secondary);
+    padding: 10px 16px;
+    min-height: 44px;
+    font-size: var(--font-ui);
+    font-weight: 500;
     color: var(--text-secondary);
+    border-radius: var(--radius-md);
+    transition: background-color 150ms;
 }
-
-/* Primary, inviting continue (right). */
-.consent-modal-continue {
-    background: var(--accent-primary);
-    border-color: var(--accent-primary);
-    color: var(--accent-text);
-}
-
-.consent-modal-continue:hover {
-    background: var(--accent-hover);
-    border-color: var(--accent-hover);
-}
-
-@media (max-width: 480px) {
-    .consent-modal-actions {
-        flex-direction: column-reverse;
-    }
-
-    .consent-modal-defer,
-    .consent-modal-continue {
-        width: 100%;
-    }
+.consent-modal-defer:hover { background: var(--bg-tertiary); }
+@media (max-width: 460px) {
+    .consent-modal-actions { flex-direction: column-reverse; }
 }

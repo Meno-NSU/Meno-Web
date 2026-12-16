@@ -110,7 +110,16 @@ describe('ChatArea — answer labels', () => {
         { role: 'assistant', content: 'a', responseModelId: 'gemma-4-12B-it@ragu' },
       ]} />,
     );
-    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 6.3 RAGU');
+    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 6.3 RAGU · Gemma 4 12B');
+  });
+
+  it('uses each response ID even if the request or the current selection differs', () => {
+    const { container } = render(<ChatArea {...baseProps} models={[]} messages={[
+      { role: 'assistant', content: 'a', requestModelId: 'gemma-4-12B-it@ragu', responseModelId: 'gemma-4-26B-A4B-it@ragu' },
+      { role: 'assistant', content: 'b', requestModelId: 'gemma-4-12B-it@menon-1.1' },
+    ]} />);
+    expect([...container.querySelectorAll('.message-model-label')].map(el => el.textContent))
+      .toEqual(['Менон 6.3 RAGU · Gemma 4 26B', 'Менон 2 Fast · Gemma 4 12B']);
   });
 
   it('labels an answer whose model is no longer listed by its id suffix', () => {
@@ -120,7 +129,7 @@ describe('ChatArea — answer labels', () => {
         { role: 'assistant', content: 'a', responseModelId: 'gemma-4-12B-it@menon-1.1' },
       ]} />,
     );
-    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 2 Fast');
+    expect(container.querySelector('.message-model-label').textContent).toBe('Менон 2 Fast · Gemma 4 12B');
   });
 });
 
@@ -169,7 +178,7 @@ describe('ChatArea — a failed answer', () => {
     const { container, getByText } = render(<ChatArea {...baseProps} messages={[{ role: 'user', content: 'q' }, failed()]} />);
     expect(container.querySelector('.agent-thinking-block')).toBeNull();
     expect(container.textContent).not.toMatch(/stage_|Переформулировка/);
-    expect(getByText(/не удалось завершить ответ/i)).toBeTruthy();
+    expect(getByText(/Не удалось завершить ответ/)).toBeTruthy();
   });
 
   it('puts Retry under the notice text, not beside it', () => {
@@ -287,14 +296,14 @@ describe('ChatArea — a stopped answer has one status', () => {
     expect(answer.querySelectorAll('.retry-btn')).toHaveLength(1);
   });
 
-  it('a normally finished answer keeps its time header and has no notice', () => {
+  it('a finished answer has expandable timing above the text and no notice', () => {
     const messages = [{ role: 'user', content: 'q' }, {
       role: 'assistant', content: 'Ответ.',
       agentStages: [{ stage: 'query_rewrite', status: 'complete', durationMs: 300 }], agentSummary: { totalMs: 4500 },
     }];
     const { container } = render(<ChatArea {...baseProps} messages={messages} />);
     const answer = lastAnswer(container);
-    expect(answer.querySelector('.agent-thinking-summary').textContent).toBe('Обработка заняла 4.5 сек');
+    expect(answer.querySelector('.agent-thinking-summary').textContent).toBe('Думал 4,5 с');
     expect(answer.querySelector('.message-notice')).toBeNull();
     expect(answer.textContent).not.toMatch(/Остановлено/);
   });
@@ -307,7 +316,7 @@ describe('ChatArea — a stopped answer has one status', () => {
     const { container } = render(<ChatArea {...baseProps} messages={messages} />);
     const answer = lastAnswer(container);
     expect(answer.querySelector('.agent-thinking-summary').textContent).toBe('Обработка заняла 0.3 сек');
-    expect(answer.querySelector('.message-notice-text').textContent).toMatch(/не удалось завершить ответ/i);
+    expect(answer.querySelector('.message-notice-text').textContent).toMatch(/Не удалось завершить ответ/);
     expect(answer.textContent).not.toMatch(/Остановлено/);
     expect(answer.querySelector('.spinning')).toBeNull();
     expect(answer.querySelectorAll('.retry-btn')).toHaveLength(1);

@@ -3,10 +3,11 @@ import { X, RateReview, Check, Loader } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import { useOneShotSend } from './useOneShotSend.js';
 import FeedbackStatus from './FeedbackStatus.jsx';
+import DialogSurface from './DialogSurface.jsx';
 import './SurveyModal.css';
 
 // How long the thanks stays in the card before the modal closes itself.
-export const SURVEY_THANKS_MS = 3000;
+export const SURVEY_THANKS_MS = 1000;
 
 const ANSWERS = [
     ['yes', 'surveyYes'],
@@ -37,10 +38,10 @@ export default function SurveyModal({ isOpen, onAnswer, onSkip, onClose }) {
     }, [isOpen, dismiss]);
 
     useEffect(() => {
-        if (send.status !== 'sent') return undefined;
+        if (!isOpen || send.status !== 'sent') return undefined;
         const timer = setTimeout(() => onClose?.(), SURVEY_THANKS_MS);
         return () => clearTimeout(timer);
-    }, [send.status, onClose]);
+    }, [isOpen, send.status, onClose]);
 
     if (!isOpen) return null;
 
@@ -48,29 +49,29 @@ export default function SurveyModal({ isOpen, onAnswer, onSkip, onClose }) {
 
     return (
         <div
-            className="survey-overlay"
-            onMouseDown={(e) => {
+            className="survey-overlay dialog-overlay"
+            onClick={(e) => {
                 if (e.target === e.currentTarget) dismiss?.();
             }}
         >
-            <div className="survey-card" role="dialog" aria-modal="true" aria-label={t('surveyQuestion')}>
+            <DialogSurface className="survey-card" label={t('surveyQuestion')}>
                 <button
-                    className="btn-icon survey-close"
+                    className="btn-icon survey-close dialog-close"
                     onClick={dismiss}
                     title={t(answered ? 'surveyClose' : 'surveySkip')}
                     aria-label={t(answered ? 'surveyClose' : 'surveySkip')}
                     type="button"
                 >
-                    <X size={18} />
+                    <X size={20} />
                 </button>
                 {send.status === 'sent' ? (
                     <div className="survey-thanks" role="status">
-                        <div className="survey-emoji sent" aria-hidden="true"><Check size={30} /></div>
-                        <p className="survey-question">{t('feedbackThanks')}</p>
+                        <div className="survey-emoji sent" aria-hidden="true"><Check size={28} /></div>
+                        <p className="survey-question">{t('surveyThanks')}</p>
                     </div>
                 ) : (
                     <>
-                        <div className="survey-emoji" aria-hidden="true"><RateReview size={30} /></div>
+                        <div className="survey-emoji" aria-hidden="true"><RateReview size={28} /></div>
                         <h3 className="survey-question">{t('surveyQuestion')}</h3>
                         <div className="survey-answers">
                             {ANSWERS.map(([value, key]) => {
@@ -98,7 +99,7 @@ export default function SurveyModal({ isOpen, onAnswer, onSkip, onClose }) {
                         )}
                     </>
                 )}
-            </div>
+            </DialogSurface>
         </div>
     );
 }

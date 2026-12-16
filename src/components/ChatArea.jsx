@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import Expandable from './Expandable.jsx';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Copy, Check, ChevronDown, Brain, ExternalLink, Trophy, ArrowCircleLeft, ArrowCircleRight, Handshake, ThumbsDown, Stop, Loader, RotateCw, Wrench } from './icons.jsx';
+import { AlertCircle, ChevronRight, Copy, Check, ChevronDown, Brain, ExternalLink, Trophy, ArrowCircleLeft, ArrowCircleRight, Handshake, ThumbsDown, Stop, Loader, RotateCw, Wrench } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import ChatInput from './ChatInput.jsx';
 import MessageFeedback from './MessageFeedback.jsx';
@@ -14,7 +15,8 @@ import { buildArenaHistories, arenaTurnIndex } from '../services/arenaHistory.js
 import { groupSourcesByTitle, formatSourceUrl } from '../services/sourceGrouping.js';
 import { describeEntry, versionModelLabel } from '../services/versions.js';
 import './ChatArea.css';
-import { ReasoningBlock, LoadingPhrase } from './ReasoningBlock.jsx';
+import { ReasoningBlock } from './ReasoningBlock.jsx';
+import StatusLabel from './StatusLabel.jsx';
 import { extractReasoning, hasReasoningBlock, endedAfterMs } from './reasoning.js';
 
 // All inline links rendered from model output must open in a new tab —
@@ -94,18 +96,18 @@ function ThinkBlock({ content, thinkTime, streaming }) {
 
     return (
         <div className={`think-block ${isOpen ? 'open' : ''}`}>
-            <button className="think-summary" onClick={() => setManualToggle(prev => prev !== null ? !prev : !isOpen)}>
+            <button className="think-summary" aria-expanded={isOpen} onClick={() => setManualToggle(prev => prev !== null ? !prev : !isOpen)}>
                 <Brain size={14} className="think-icon" />
                 <span>{label}</span>
                 <ChevronDown size={14} className="think-chevron" />
             </button>
-            {isOpen && (
+            <Expandable open={isOpen}>
                 <div className="think-content">
                     <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
                         {content}
                     </ReactMarkdown>
                 </div>
-            )}
+            </Expandable>
         </div>
     );
 }
@@ -213,7 +215,7 @@ export default function ChatArea({ messages: rawMessages, isGenerating, onSendMe
 function SourceLink({ url, label }) {
     return (
         <a className="source-link" href={url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink size={12} className="sources-link-icon" />
+            <ExternalLink size={14} className="sources-link-icon" />
             <span className="source-link-text">{label}</span>
         </a>
     );
@@ -252,18 +254,18 @@ function SourceGroup({ title, urls }) {
                 aria-expanded={open}
                 onClick={() => setOpen((v) => !v)}
             >
-                <ExternalLink size={13} className="sources-link-icon" />
+                <ExternalLink size={14} className="sources-link-icon" />
                 <span className="source-group-title">{title}</span>
                 <span className="source-group-count">{urls.length}</span>
                 <ChevronDown size={14} className="source-group-chevron" />
             </button>
-            {open && (
+            <Expandable open={open}>
                 <ul className="source-group-links">
                     {urls.map((url, i) => (
                         <li key={i}><SourceLink url={url} label={formatSourceUrl(url)} /></li>
                     ))}
                 </ul>
-            )}
+            </Expandable>
         </li>
     );
 }
@@ -297,7 +299,7 @@ function CopyButton({ text, label, tip, align = 'left' }) {
     return (
         <Tooltip text={tip} side="top" align={align}>
             <button type="button" className="copy-btn" onClick={handleCopy} aria-label={label}>
-                {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
+                {copied ? <Check size={18} className="text-green-500" /> : <Copy size={18} />}
             </button>
         </Tooltip>
     );
@@ -325,7 +327,7 @@ function MessageNotice({ message, isLast, onRetry, statedAbove = false }) {
             )}
             {canRetry && (
                 <div className="message-notice-actions">
-                    <button type="button" className="retry-btn" onClick={() => onRetry?.(message)}>
+                    <button type="button" className="retry-btn" disabled={!onRetry} onClick={() => onRetry?.(message)}>
                         <RotateCw size={14} />
                         <span>{t('retryButton')}</span>
                     </button>
@@ -416,7 +418,7 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
                             <MessageFeedback message={message} chatId={chatId} setChats={setChats} />
                         )}
                     </div>
-                    {effectiveModelId && (
+                    {finished && effectiveModelId && (
                         <span className="message-model-label">{modelLabel(effectiveModelId, models, t)}</span>
                     )}
                 </div>
@@ -427,7 +429,7 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
 
 // ── Arena Message bubble ─────────────────────────────────────────────────────
 // Use the same names as the picker, including for restored model ids.
-function modelLabel(modelId, models, t, options) {
+function modelLabel(modelId, models, t) {
     if (!modelId) return '—';
     const entry = (models || []).find((m) => m.id === modelId) ?? {
         id: modelId,
@@ -435,7 +437,7 @@ function modelLabel(modelId, models, t, options) {
         // than menon-1.1 is a stand, as in the backend's participant rule.
         provider: modelId.includes('@') && !modelId.endsWith('@menon-1.1') ? 'external' : undefined,
     };
-    return versionModelLabel(describeEntry(entry), t, options);
+    return versionModelLabel(describeEntry(entry), t);
 }
 
 // The vote buttons' own labels name the choice in «Голос учтён: «…».».
@@ -568,26 +570,23 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
     const segmentsB = parseThinkBlocks(arenaData.b.content || '', arenaData.b.thinkTime, arenaData.b.isStreaming);
     const revealNames = arenaData.voted || arenaData.namesRevealed;
 
-    // Apply primary colors to the voted column if a/b — only after vote is
-    // finalised (voted===true) so a failed POST doesn't leave phantom highlighting.
-    const bgA = arenaData.voted && arenaData.winner === 'a' ? 'rgba(var(--primary-rgb), 0.1)' : 'transparent';
-    const borderA = arenaData.voted && arenaData.winner === 'a' ? '2px solid var(--primary)' : '1px solid var(--border)';
-    const bgB = arenaData.voted && arenaData.winner === 'b' ? 'rgba(var(--primary-rgb), 0.1)' : 'transparent';
-    const borderB = arenaData.voted && arenaData.winner === 'b' ? '2px solid var(--primary)' : '1px solid var(--border)';
-
     return (
-        <div className="message-wrapper assistant arena" style={{ maxWidth: '100%', marginBottom: '2rem' }}>
+        <div className="message-wrapper assistant arena">
             <div className="arena-container">
                 <div className="arena-dots" aria-hidden="true">
                     <span className={`arena-dot ${activeDot === 0 ? 'active' : ''}`} />
                     <span className={`arena-dot ${activeDot === 1 ? 'active' : ''}`} />
-                    {hintVisible && <span className="arena-swipe-hint">{t('arenaSwipeHint')}</span>}
+                    {hintVisible && <span className="arena-swipe-hint">
+                        <ChevronRight size={14} style={{ transform: 'rotate(180deg)' }} />
+                        {t('arenaSwipeHint')}
+                        <ChevronRight size={14} />
+                    </span>}
                 </div>
                 <div className="arena-scroll" ref={scrollRef}>
-                <div className="arena-column a" style={{ flex: 1, backgroundColor: bgA, border: borderA, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
-                    <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{revealNames ? `A: ${modelLabel(arenaData.a.model, models, t, { showModel: true })}` : 'Model A'}</span>
-                        {arenaData.voted && arenaData.winner === 'a' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
+                <div className={'arena-column a' + (arenaData.voted && arenaData.winner === 'a' ? ' winner' : '')}>
+                    <div className="arena-header">
+                        <span>{revealNames ? `A: ${modelLabel(arenaData.a.model, models, t)}` : t('model') + ' A'}</span>
+                        {arenaData.voted && arenaData.winner === 'a' && <span className="arena-winner"><Trophy size={16} />{t('arenaWinner')}</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>
                         {segmentsA.map((seg, i) =>
@@ -600,7 +599,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                         {!arenaData.a.content && arenaData.a.notice && (
                             <div className="message-notice error" role="alert"><div className="message-notice-row"><Wrench size={16} className="message-notice-icon" /><span className="message-notice-text">{formatNotice(t, arenaData.a.notice)}</span></div></div>
                         )}
-                        {arenaData.a.isStreaming && <LoadingPhrase />}
+                        {arenaData.a.isStreaming && <StatusLabel stage={arenaData.a.content ? 'generation' : undefined} />}
                     </div>
                     {canVote && (
                         <div className="arena-vote-primary">
@@ -612,10 +611,10 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                     )}
                 </div>
 
-                <div className="arena-column b" style={{ flex: 1, backgroundColor: bgB, border: borderB, borderRadius: '12px', padding: '1rem', overflowX: 'auto', display: 'flex', flexDirection: 'column' }}>
-                    <div className="arena-header" style={{ marginBottom: '1rem', fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>{revealNames ? `B: ${modelLabel(arenaData.b.model, models, t, { showModel: true })}` : 'Model B'}</span>
-                        {arenaData.voted && arenaData.winner === 'b' && <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}><Trophy size={16} /> Winner</span>}
+                <div className={'arena-column b' + (arenaData.voted && arenaData.winner === 'b' ? ' winner' : '')}>
+                    <div className="arena-header">
+                        <span>{revealNames ? `B: ${modelLabel(arenaData.b.model, models, t)}` : t('model') + ' B'}</span>
+                        {arenaData.voted && arenaData.winner === 'b' && <span className="arena-winner"><Trophy size={16} />{t('arenaWinner')}</span>}
                     </div>
                     <div className="message-markdown prose" style={{ flex: 1, paddingBottom: isGenerating ? '2rem' : '0' }}>
                         {segmentsB.map((seg, i) =>
@@ -628,7 +627,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                         {!arenaData.b.content && arenaData.b.notice && (
                             <div className="message-notice error" role="alert"><div className="message-notice-row"><Wrench size={16} className="message-notice-icon" /><span className="message-notice-text">{formatNotice(t, arenaData.b.notice)}</span></div></div>
                         )}
-                        {arenaData.b.isStreaming && <LoadingPhrase />}
+                        {arenaData.b.isStreaming && <StatusLabel stage={arenaData.b.content ? 'generation' : undefined} />}
                     </div>
                     {canVote && (
                         <div className="arena-vote-primary">
@@ -643,24 +642,14 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
             </div>
 
             {!arenaData.voted && !isGenerating && !bothSidesReady && (
-                <div
-                    className="arena-round-invalid"
-                    style={{
-                        marginTop: '1rem',
-                        padding: '0.75rem 1rem',
-                        borderRadius: '0.5rem',
-                        background: 'rgba(var(--warning-rgb, 220, 130, 0), 0.1)',
-                        border: '1px solid rgba(var(--warning-rgb, 220, 130, 0), 0.4)',
-                        textAlign: 'center',
-                        fontSize: '0.9rem',
-                    }}
-                >
+                <div className="arena-round-invalid" role="status">
+                    <AlertCircle size={16} />
                     {t('arenaRoundIncomplete')}
                 </div>
             )}
 
             {canVote && (
-                <div className="arena-vote-secondary" style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginTop: '1rem' }}>
+                <div className="arena-vote-secondary">
                     <button className="vote-btn vote-btn-secondary" onClick={() => handleVote('tie')} disabled={voting} aria-busy={(voting && vote.tag === 'tie') || undefined}>{voteIcon('tie', Handshake, 16)}{t('arenaVoteTie')}</button>
                     <button className="vote-btn vote-btn-secondary" onClick={() => handleVote('both_bad')} disabled={voting} aria-busy={(voting && vote.tag === 'both_bad') || undefined}>{voteIcon('both_bad', ThumbsDown, 16)}{t('arenaVoteBothBad')}</button>
                 </div>

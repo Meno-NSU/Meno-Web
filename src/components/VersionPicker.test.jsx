@@ -42,9 +42,9 @@ describe('Meno version picker', () => {
         expect(menu.getByRole('heading', { name: 'Модель' })).toBeVisible();
         expect(menu.getAllByRole('button')).toHaveLength(2);
         expect(menu.getByRole('button', { name: 'Менон 6.3 RAGU' }))
-            .toHaveAccessibleDescription(/сложных вопросов и сравнений\.\s+Ищет связи в графе знаний/);
+            .toHaveAccessibleDescription(/Думает чуть дольше\.\s+Ищет сложные связи в графе знаний/);
         expect(menu.getByRole('button', { name: 'Менон 2 Fast' }))
-            .toHaveAccessibleDescription(/быстрых справок\.\s+Подскажет сроки, адреса и контакты/);
+            .toHaveAccessibleDescription(/Обычно отвечает быстрее\.\s+Подходит для большинства вопросов/);
         expect(menu.getByRole('button', { pressed: true })).toHaveTextContent('Менон 6.3 RAGU');
         expect(menu.queryByText(/Gemma|Языковая модель|12B|26B|Менон 1 Fast/)).toBeNull();
     });
@@ -181,8 +181,10 @@ describe('Meno version picker', () => {
         expect(trigger).toHaveTextContent(/^Meno 6\.3 RAGU$/);
         expect(menu.getByRole('heading', { name: 'Model' })).toBeVisible();
         expect(menu.getByRole('button', { name: 'Lab' })).not.toHaveAccessibleDescription();
-        expect(menu.getByRole('button', { name: 'Meno 6.3 RAGU' })).toHaveAccessibleDescription(/knowledge graph/);
-        expect(menu.getByRole('button', { name: 'Meno 2 Fast' })).toHaveAccessibleDescription(/quick lookups/);
+        expect(menu.getByRole('button', { name: 'Meno 6.3 RAGU' }))
+            .toHaveAccessibleDescription(/Takes a little longer\.\s+.*knowledge graph/);
+        expect(menu.getByRole('button', { name: 'Meno 2 Fast' }))
+            .toHaveAccessibleDescription(/Usually answers faster\.\s+.*most questions/);
         for (const text of ['Meno 6.3 RAGU', 'Meno 2 Fast', 'Lab']) expect(menu.getByText(text)).toBeTruthy();
         expect(menu.queryByText('Meno 1 Fast')).toBeNull();
     });

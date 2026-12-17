@@ -9,6 +9,7 @@
     background: var(--bg-primary);
     border-bottom: 1px solid var(--border-color);
 }
+.settings-bar .btn-quiet:is(:enabled:active, [aria-expanded=true]) { box-shadow: var(--shadow-md); }
 .settings-spacer { width: 0; transition: width 230ms var(--ease-out); }
 .settings-spacer.spaced { width: 48px; }
 .settings-controls { display: flex; flex: 1; min-width: 0; }

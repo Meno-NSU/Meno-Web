@@ -129,7 +129,7 @@ export default function Sidebar({
                         </div>
                     )}
                     {!isAuthenticated && (
-                        <div className="sidebar-guest-notice">{t("guestChatsLocalOnly")}</div>
+                        <div className="sidebar-guest-notice">{t("guestHistoryNotice")}</div>
                     )}
                 </div>
 

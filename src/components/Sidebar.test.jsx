@@ -24,9 +24,9 @@ const baseProps = {
 };
 
 describe('Sidebar guest notice', () => {
-    it('tells a guest their chats live only in this browser', () => {
+    it('distinguishes browser access from server storage of chats and source marks', () => {
         render(<Sidebar {...baseProps} isAuthenticated={false} />);
-        expect(screen.getByText(/только в этом браузере/i)).toBeTruthy();
+        expect(screen.getByText(/видны только в этом браузере.*чатов и отметок хранятся на сервере/i)).toBeTruthy();
     });
 
     it('does not show that notice to a signed-in user', () => {

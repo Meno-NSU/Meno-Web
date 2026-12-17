@@ -803,7 +803,7 @@ describe('App — the version picker follows the model list', () => {
 
     fireEvent.click(container.querySelector('.model-dropdown-trigger'));
     await waitFor(() => expect(container.querySelector('.version-trigger-model')?.textContent).toBe('B'));
-    expect(container.querySelector('.version-trigger-version').textContent).toBe('Менон 2');
+    expect(container.querySelector('.version-trigger-version').textContent).toBe('Менон 2 Fast');
   });
 
   describe('after a reload, when the model a chat used is gone', () => {
@@ -835,7 +835,7 @@ describe('App — the version picker follows the model list', () => {
       await waitFor(() => expect(screen.getByText('Чат в 1.1')).toBeTruthy());
       await waitFor(() => expect(trigger(container).model).toBeTruthy());
 
-      expect(trigger(container)).toEqual({ version: 'Менон 2', model: 'A' });
+      expect(trigger(container)).toEqual({ version: 'Менон 2 Fast', model: 'A' });
       expect(localStorage.getItem('pickedModelId')).toBe('b@menon-1.1'); // the pick is the person's: kept as made
     });
 
@@ -843,7 +843,7 @@ describe('App — the version picker follows the model list', () => {
       const { container } = render(<App />);
       await waitFor(() => expect(trigger(container).model).toBeTruthy());
 
-      expect(trigger(container)).toEqual({ version: 'Менон 2', model: 'A' });
+      expect(trigger(container)).toEqual({ version: 'Менон 2 Fast', model: 'A' });
       expect(localStorage.getItem('pickedModelId')).toBe('b@menon-1.1');
     });
 
@@ -859,7 +859,7 @@ describe('App — the version picker follows the model list', () => {
       await waitFor(() => expect(screen.getByText('Чат с сервера')).toBeTruthy());
       await waitFor(() => expect(trigger(container).model).toBeTruthy());
 
-      expect(trigger(container)).toEqual({ version: 'Менон 2', model: 'A' });
+      expect(trigger(container)).toEqual({ version: 'Менон 2 Fast', model: 'A' });
       expect(localStorage.getItem('pickedModelId')).toBe('b@menon-1.1');
     });
   });
@@ -892,7 +892,7 @@ describe('App — the version picker follows the model list', () => {
       const { container } = render(<App />);
       await waitFor(() => expect(trigger(container).model).toBeTruthy());
 
-      expect(trigger(container)).toEqual({ version: 'Менон 6.3', model: 'Gemma 4 12B' });
+      expect(trigger(container)).toEqual({ version: 'Менон 6.3 RAGU', model: 'Gemma 4 12B' });
       expect(localStorage.getItem('pickedModelId')).toBeNull();
     });
 
@@ -906,11 +906,11 @@ describe('App — the version picker follows the model list', () => {
 
       const { container } = render(<App />);
       await waitFor(() => expect(trigger(container).model).toBeTruthy());
-      expect(trigger(container)).toEqual({ version: 'Менон 6.3', model: 'Gemma 4 12B' });
+      expect(trigger(container)).toEqual({ version: 'Менон 6.3 RAGU', model: 'Gemma 4 12B' });
       expect(localStorage.getItem('lastUsedModelId')).toBeNull();
 
       fireEvent.click(screen.getByText('Старый разговор'));
-      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3'));
+      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3 RAGU'));
       expect(trigger(container).model).toBe('Gemma 4 12B');
       expect(container.querySelector('.message-model-label').textContent).toBe('Менон 1 Fast · C');
     });
@@ -919,25 +919,25 @@ describe('App — the version picker follows the model list', () => {
       saveChats([stored('old', 'Старый разговор', [{ role: 'user', content: 'Привет' }], 1000)]);
 
       const { container } = render(<App />);
-      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3'));
+      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3 RAGU'));
 
       fireEvent.click(container.querySelector('.new-chat-btn-icon'));
-      await waitFor(() => expect(trigger(container)).toEqual({ version: 'Менон 6.3', model: 'Gemma 4 12B' }));
+      await waitFor(() => expect(trigger(container)).toEqual({ version: 'Менон 6.3 RAGU', model: 'Gemma 4 12B' }));
 
       fireEvent.click(screen.getByText('Старый разговор'));
-      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3'));
+      await waitFor(() => expect(trigger(container).version).toBe('Менон 6.3 RAGU'));
       fireEvent.click(container.querySelector('.model-dropdown-trigger'));
       const menu = () => within(container.querySelector('.model-dropdown-menu'));
       await waitFor(() => expect(menu().getByText('Менон 2 Fast')).toBeTruthy());
       fireEvent.click(menu().getByText('Менон 2 Fast')); // its only model: picked at once
-      await waitFor(() => expect(trigger(container).version).toBe('Менон 2'));
+      await waitFor(() => expect(trigger(container).version).toBe('Менон 2 Fast'));
       expect(localStorage.getItem('pickedModelId')).toBe('gemma-4-12B-it@menon-1.1');
 
       // The empty chat made before the pick is reused, in the pick.
       expect(screen.getByText('Привет')).toBeTruthy();
       fireEvent.click(container.querySelector('.new-chat-btn-icon'));
       await waitFor(() => expect(screen.queryByText('Привет')).toBeNull());
-      expect(trigger(container)).toEqual({ version: 'Менон 2', model: 'Gemma 4 12B' });
+      expect(trigger(container)).toEqual({ version: 'Менон 2 Fast', model: 'Gemma 4 12B' });
     });
   });
 
@@ -964,7 +964,7 @@ describe('App — the version picker follows the model list', () => {
 
     const { container } = render(<App />);
     await waitFor(() => expect(screen.getByText('Ответ RAGU')).toBeTruthy());
-    await waitFor(() => expect(container.querySelector('.version-trigger-version')?.textContent).toBe('Менон 6.3'));
+    await waitFor(() => expect(container.querySelector('.version-trigger-version')?.textContent).toBe('Менон 6.3 RAGU'));
     expect(container.querySelector('.version-trigger-model').textContent).toBe('R');
     expect(container.querySelector('.message-model-label').textContent).toBe('Менон 6.3 RAGU · R');
   });

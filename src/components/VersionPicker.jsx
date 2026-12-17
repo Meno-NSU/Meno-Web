@@ -8,22 +8,20 @@ import {
 } from '../services/versions.js';
 import './VersionPicker.css';
 
-// Stack the two numbers in one grid cell. Only their opacity changes.
-// The selected number is real text. CSS paints the other one while it fades
-// out so a quick reversal needs neither a timer nor a second accessible label.
+// Only the active family contributes text. Keep both layers for a reversible crossfade.
 function VersionTitle({ standId, label, t }) {
-    const names = { [RAGU]: t('versionRaguShort'), [MENON_11]: t('versionMenon11Short') };
     if (standId !== RAGU && standId !== MENON_11) return label;
-    const prefix = names[RAGU].slice(0, names[RAGU].lastIndexOf(' ') + 1);
-    if (!names[MENON_11].startsWith(prefix)) return names[standId];
+    const names = { [RAGU]: t('versionRagu'), [MENON_11]: t('versionMenon11') };
+    const prefix = names[RAGU].slice(0, names[RAGU].indexOf(' ') + 1);
+    if (!names[MENON_11].startsWith(prefix)) return label;
     return (
-        <>{prefix}<span className="version-numbers">
+        <>{prefix}<span className="version-families">
             {Object.entries(names).map(([id, name]) => {
-                const number = name.slice(prefix.length);
+                const family = name.slice(prefix.length);
                 const selected = id === standId;
                 return (
-                    <span key={id} data-number={number} aria-hidden={!selected}>
-                        {selected ? number : null}
+                    <span key={id} data-family={family} aria-hidden={!selected}>
+                        {selected ? family : null}
                     </span>
                 );
             })}
@@ -52,16 +50,34 @@ function statusLabel(model, t) {
     return label + ' ' + time;
 }
 
+function versionDetail(group, target, t) {
+    if (!target) {
+        return group.entries.length === 1 ? statusLabel(group.entries[0], t) : t('versionUnavailable');
+    }
+    if (target.requires_auth) return t('modelRequiresAuth');
+    if (group.standId === RAGU) return t('raguSearchHint');
+    if (group.standId === MENON_11) return t('fastSearchHint');
+    return '';
+}
+
 function VersionRow({ group, current, choose, t }) {
+    const detailId = useId();
     const selected = group.standId === current?.standId;
     const target = versionTarget(group);
+    const detail = versionDetail(group, target, t);
+    const name = versionName(group, t);
     return (
         <button type="button" className="version-row" data-mode={group.standId}
-            aria-pressed={selected} disabled={!target} onClick={() => choose(target, hasAlternatives(group))}>
-            <span>{versionName(group, t)}</span>
-            {!target ? <small>{group.entries.length === 1 ? statusLabel(group.entries[0], t) : t('versionUnavailable')}</small> : target.requires_auth
+            aria-describedby={detail ? detailId : undefined}
+            aria-label={name}
+            aria-pressed={selected} disabled={!target} onClick={e => choose(e, target, hasAlternatives(group))}>
+            <span className="version-copy">
+                <span>{name}</span>
+                {detail && <small id={detailId}>{detail}</small>}
+            </span>
+            {target && (target.requires_auth
                 ? <Lock size={16} title={t('modelRequiresAuth')} />
-                : <Check size={18} className="version-check" aria-hidden="true" />}
+                : <Check size={18} className="version-check" aria-hidden="true" />)}
         </button>
     );
 }
@@ -83,7 +99,7 @@ function ModelChoices({ group, selectedModel, choose, t }) {
                         <button type="button" key={m.id} aria-pressed={m.id === selectedModel}
                             className="model-option" disabled={!isAvailable(m)}
                             title={m.requires_auth ? t('modelRequiresAuth') : label}
-                            onClick={() => choose(m)}>
+                            onClick={e => choose(e, m)}>
                             <span>{versionModelName(describeEntry(m))}</span>
                             {label && <small>{m.requires_auth && <Lock size={12} />}{label}</small>}
                         </button>
@@ -113,9 +129,11 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
         ? <>{label} · <span className="version-trigger-model">{llm}</span></>
         : t('tipModelSelect');
 
-    function dismiss() {
+    function dismiss(event) {
         setOpen(false);
-        trigger.current?.focus({ preventScroll: true });
+        // Preserve keyboard and assistive focus. Refocusing after a tap can leave
+        // a persistent focus ring on the trigger in mobile WebKit.
+        if (!event?.detail) trigger.current?.focus({ preventScroll: true });
     }
 
     useEffect(() => {
@@ -148,14 +166,14 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
         });
     }
 
-    function choose(model, keepOpen = false) {
+    function choose(event, model, keepOpen = false) {
         if (model.requires_auth) {
-            dismiss();
+            dismiss(event);
             onRequireAuth?.();
             return;
         }
         onSelect(model.id);
-        if (!keepOpen) dismiss();
+        if (!keepOpen) dismiss(event);
     }
 
     function navigate(e) {
@@ -174,7 +192,7 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
                     data-mode={current?.standId}
                     aria-label={[label, llm].filter(Boolean).join(' · ')}
                     aria-haspopup="dialog" aria-expanded={open} aria-controls={id}
-                    onClick={e => open ? dismiss() : show(e.detail === 0)}
+                    onClick={e => open ? dismiss(e) : show(e.detail === 0)}
                     onKeyDown={e => {
                         if (e.key === 'ArrowDown') {
                             e.preventDefault();
@@ -188,7 +206,8 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
                 </button>
             </Tooltip>
             <div ref={panel} id={id} className="model-dropdown-menu" role="dialog"
-                aria-label={t('versionHint')} aria-hidden={!open} inert={!open} onKeyDown={navigate}>
+                aria-labelledby={id + '-title'} aria-hidden={!open} inert={!open} onKeyDown={navigate}>
+                <h2 id={id + '-title'} className="version-heading">{t('model')}</h2>
                 {groups.map(g => <VersionRow key={g.standId} group={g} current={current} choose={choose} t={t} />)}
                 {hasAlternatives(group) && <ModelChoices group={group} selectedModel={selected} choose={choose} t={t} />}
                 {!group && <p className="no-models-hint">{t('noModelsAvailable')}</p>}

@@ -35,18 +35,24 @@ describe('Meno version picker', () => {
     it('shows two versions and one check, without a legacy item or an LLM selector', () => {
         const { trigger, menu, onOpen } = setup();
         expect(trigger).toHaveAccessibleName('Менон 6.3 RAGU · Gemma 4 26B');
-        expect(trigger).toHaveTextContent(/^Менон 6\.3$/);
+        expect(trigger).toHaveTextContent(/^Менон 6\.3 RAGU$/);
         expect(trigger).toHaveAttribute('aria-expanded', 'true');
         expect(onOpen).toHaveBeenCalledOnce();
-        expect(menu.getAllByRole('button').map(b => b.textContent)).toEqual(['Менон 6.3 RAGU', 'Менон 2 Fast']);
+        expect(screen.getByRole('dialog', { name: 'Модель' })).toBeVisible();
+        expect(menu.getByRole('heading', { name: 'Модель' })).toBeVisible();
+        expect(menu.getAllByRole('button')).toHaveLength(2);
+        expect(menu.getByRole('button', { name: 'Менон 6.3 RAGU' }))
+            .toHaveAccessibleDescription('Поиск с учётом связей между темами');
+        expect(menu.getByRole('button', { name: 'Менон 2 Fast' }))
+            .toHaveAccessibleDescription('Поиск по смыслу и ключевым словам');
         expect(menu.getByRole('button', { pressed: true })).toHaveTextContent('Менон 6.3 RAGU');
         expect(menu.queryByText(/Gemma|Языковая модель|12B|26B|Менон 1 Fast/)).toBeNull();
     });
 
-    it('chooses the active route with one click, closes and restores focus', () => {
+    it('chooses the active route and restores focus on keyboard activation', () => {
         const { trigger, menu, onSelect } = setup();
         fireEvent.click(menu.getByText('Менон 2 Fast'));
-        expect(trigger).toHaveTextContent(/^Менон 2$/);
+        expect(trigger).toHaveTextContent(/^Менон 2 Fast$/);
         expect(trigger).toHaveAccessibleName('Менон 2 Fast · Gemma 4 26B');
         expect(trigger).toHaveAttribute('aria-expanded','false');
         expect(trigger).toHaveFocus();
@@ -54,16 +60,26 @@ describe('Meno version picker', () => {
         expect(onSelect).toHaveBeenCalledWith(large + '@' + fast);
     });
 
-    it('keeps both number layers mounted across repeated selections', () => {
+    it('does not force keyboard focus onto the trigger after a tap', () => {
+        const { trigger, menu } = setup();
+        fireEvent.click(menu.getByText('Менон 2 Fast'), { detail: 1 });
+        expect(trigger).toHaveTextContent(/^Менон 2 Fast$/);
+        expect(trigger).not.toHaveFocus();
+        expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('keeps the two family labels mounted across repeated selections', () => {
         const { trigger, menu } = setup();
         const title = trigger.querySelector('.version-trigger-version');
-        const layers = [...title.querySelectorAll('[data-number]')];
+        const layers = [...title.querySelectorAll('[data-family]')];
+        expect(layers).toHaveLength(2);
         for (const text of ['Менон 2 Fast', 'Менон 6.3 RAGU', 'Менон 2 Fast']) {
             if (trigger.getAttribute('aria-expanded') === 'false') fireEvent.click(trigger, {detail:1});
             fireEvent.click(menu.getByText(text));
             expect(trigger.querySelector('.version-trigger-version')).toBe(title);
-            expect([...trigger.querySelectorAll('[data-number]')].every((el, i) => el === layers[i])).toBe(true);
-            expect(trigger.querySelectorAll('[data-number][aria-hidden=false]')).toHaveLength(1);
+            expect([...trigger.querySelectorAll('[data-family]')].every((el, i) => el === layers[i])).toBe(true);
+            expect(trigger.querySelectorAll('[data-family][aria-hidden=false]')).toHaveLength(1);
+            expect(title.textContent).toBe(text);
         }
     });
 
@@ -162,6 +178,10 @@ describe('Meno version picker', () => {
         setLanguage('en');
         const { menu, trigger } = setup([...catalog, entry('x', 'lab', {stand_name: 'Lab'})]);
         expect(trigger).toHaveAccessibleName('Meno 6.3 RAGU · Gemma 4 26B');
+        expect(trigger).toHaveTextContent(/^Meno 6\.3 RAGU$/);
+        expect(menu.getByRole('heading', { name: 'Model' })).toBeVisible();
+        expect(menu.getByRole('button', { name: 'Lab' })).not.toHaveAccessibleDescription();
+        expect(menu.getByRole('button', { name: 'Meno 2 Fast' })).toHaveAccessibleDescription(/keywords/);
         for (const text of ['Meno 6.3 RAGU', 'Meno 2 Fast', 'Lab']) expect(menu.getByText(text)).toBeTruthy();
         expect(menu.queryByText('Meno 1 Fast')).toBeNull();
     });

@@ -81,20 +81,14 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    background: var(--bg-primary);
     color: var(--text-primary);
     margin: 6px 12px;
-    padding-inline: 11px;
+    padding-inline: 12px;
     min-height: var(--row-height);
     border-radius: var(--radius-md);
     font-weight: 500;
     font-size: var(--font-ui);
-    border: 1px solid var(--border-color);
-    box-shadow: var(--shadow-sm);
-    transition: transform 150ms, background-color 150ms;
 }
-.new-chat-btn:hover { background-color: var(--bg-tertiary); }
-.new-chat-btn:active { transform: scale(.985); }
 
 .sidebar-content {
     flex: 1;

@@ -136,7 +136,7 @@ export default function SettingsBar({
                         onKeyDown={e => { if (e.key === 'Escape') setIsAuthMenuOpen(false); }}
                         onBlur={e => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setIsAuthMenuOpen(false); }}>
                         <button
-                            className="auth-chip"
+                            className="auth-chip btn-quiet"
                             aria-expanded={isAuthMenuOpen}
                             onClick={() => setIsAuthMenuOpen(!isAuthMenuOpen)}
                             title={user.email}
@@ -168,7 +168,7 @@ export default function SettingsBar({
                 ) : (
                     <Tooltip text={t('tipSignIn')} align="right">
                         <button
-                            className="btn-icon auth-signin-btn"
+                            className="auth-signin-btn btn-quiet"
                             onClick={onOpenAuth}
                             aria-label={t('signIn')}
                         >

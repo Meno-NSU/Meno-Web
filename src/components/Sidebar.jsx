@@ -84,7 +84,7 @@ export default function Sidebar({
                     SettingsBar.new-chat-btn-icon), so the drawer doesn't
                     duplicate it. */}
                 <button
-                    className="new-chat-btn sidebar-new-chat-btn"
+                    className="new-chat-btn sidebar-new-chat-btn btn-quiet"
                     onClick={onNewChat}
                 >
                     <MessageSquarePlus size={20} />

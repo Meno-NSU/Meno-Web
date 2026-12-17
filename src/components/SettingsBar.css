@@ -26,8 +26,8 @@
     font-size: var(--font-ui);
     font-weight: 500;
     color: var(--text-primary);
-    transition: background-color var(--icon-response), color var(--icon-response), transform var(--icon-press) var(--ease-out);
 }
+.arena-toggle { transition: background-color var(--icon-response), color var(--icon-response), transform var(--icon-press) var(--ease-out); }
 .arena-toggle:hover { background: var(--bg-tertiary); }
 .leaderboard-toggle.active { background: var(--accent-soft); color: var(--primary); }
 .leaderboard-toggle.active:hover { background: var(--accent-soft-hover); }
@@ -35,11 +35,8 @@
 .auth-chip, .settings-actions .auth-signin-btn {
     width: auto;
     margin-left: 8px;
-    border: 1px solid var(--border-color);
-    background: var(--bg-primary);
     max-width: 10rem;
 }
-.auth-chip:hover, .settings-actions .auth-signin-btn:hover { background: var(--bg-secondary); }
 .auth-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-menu-dropdown {
     position: absolute;

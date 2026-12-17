@@ -188,7 +188,7 @@ export default function VersionPicker({ models, selectedModel, onSelect, onRequi
     return (
         <div className="model-dropdown" ref={root}>
             <Tooltip text={hint} align="left">
-                <button ref={trigger} type="button" className={'model-dropdown-trigger' + (group ? '' : ' no-models')}
+                <button ref={trigger} type="button" className={'model-dropdown-trigger btn-quiet' + (group ? '' : ' no-models')}
                     data-mode={current?.standId}
                     aria-label={[label, llm].filter(Boolean).join(' · ')}
                     aria-haspopup="dialog" aria-expanded={open} aria-controls={id}

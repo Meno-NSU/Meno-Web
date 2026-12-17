@@ -54,8 +54,7 @@ The editor sends the full list of hidden offsets in the original response to
 `PUT /v1/feedback/sources`. Only a confirmed save changes the displayed history.
 The editor is available for completed ordinary answers with a completion ID.
 
-`src/services/sourceDetails.js` maps hostnames to bundled icons. The files in `public/sites`
-use the icons published by [education.nsu.ru](https://education.nsu.ru/bachelor/) and
-[future.nsu.ru](https://future.nsu.ru/). Other hosts use a globe unless explicitly mapped.
+[`src/services/siteIcons.json`](src/services/siteIcons.json) maps hostnames to [bundled icons](SITE_ICONS.md).
+Unknown sites display a globe. Collapsed groups show up to three distinct icons.
 PDF hints come from the path or download parameters. Rendering the list never requests
 a favicon or file metadata from a source site.

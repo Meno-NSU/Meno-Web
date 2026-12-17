@@ -82,7 +82,14 @@
     place-items: center;
     color: var(--text-secondary);
 }
-.source-icon img { border-radius: 4px; }
+.source-icon img { border-radius: 4px; object-fit: contain; }
+.source-icon-stack { display: flex; flex: none; align-items: center; }
+.source-icon-stack .source-icon + .source-icon { margin-left: -6px; }
+.source-icon-stack .source-icon {
+    width: 20px;
+    border-radius: 6px;
+    background: var(--bg-secondary);
+}
 [data-theme=dark] .source-icon img { background: #fff; box-shadow: 0 0 0 1px #fff; }
 .source-icon .source-file { color: var(--danger); }
 .source-meta {
@@ -110,10 +117,9 @@
 .source-group-links { margin: 2px 0 4px 9px; border-left: 1px solid var(--border-color); padding-left: 17px; }
 .source-group-links .source-link-text { font-size: var(--font-small); color: var(--link); }
 .sources-block .source-toggle { color: var(--text-secondary); }
-.sources-block.editing .source-row { margin-right: -5px; }
+.sources-block.editing .source-row { margin-right: -5px; min-height: 40px; }
 .sources-block .source-marked .source-toggle { color: var(--accent-ink); background: var(--accent-soft); }
 .source-marked .source-link-text { text-decoration: line-through; color: var(--text-muted); }
-.sources-block.editing .source-row { min-height: 40px; }
 @media (hover:hover) {
     .sources-bar button:enabled:hover, .sources-block .source-toggle:enabled:hover { background: var(--bg-tertiary); color: var(--text-primary); }
     .sources-bar .source-save:enabled:hover, .sources-block .source-marked .source-toggle:enabled:hover { background: var(--accent-soft-hover); color: var(--accent-ink); }

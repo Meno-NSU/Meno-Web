@@ -13,7 +13,28 @@ function SiteIcon({ info }) {
     const [failed, setFailed] = useState(false);
     if (info?.pdf) return <FileText className="source-file" size={17} />;
     if (!info?.icon || failed) return <Globe size={16} />;
-    return <img src={info.icon} width="16" height="16" alt="" onError={() => setFailed(true)} />;
+    return <img src={info.icon} width="16" height="16" alt="" loading="lazy" decoding="async"
+        onError={() => setFailed(true)} />;
+}
+
+function GroupIcons({ urls }) {
+    // Group variants of the NSU wordmark. Individual links keep their site colours.
+    const nsuMarks = ['/sites/nsu.png', '/sites/education.ico', '/sites/ttc.nsu.ru.png'];
+    const icons = new Map();
+    for (const url of urls) {
+        const info = sourceDetails(url);
+        const brand = nsuMarks.includes(info.icon) ? 'nsu' : info.icon;
+        const key = info.pdf ? 'pdf' : brand || 'site';
+        if (!icons.has(key)) icons.set(key, info);
+        if (icons.size === 3) break;
+    }
+    return (
+        <span className="source-icon-stack" aria-hidden="true">
+            {[...icons].map(([key, info]) => (
+                <span key={key} className="source-icon"><SiteIcon info={info} /></span>
+            ))}
+        </span>
+    );
 }
 
 function SourceRow({ url, title, editing, marked, disabled, onToggle }) {
@@ -49,14 +70,11 @@ function Group({ title, urls, editing, marked, ...rest }) {
         editing={editing} marked={marked.has(url)} {...rest} />;
     if (urls.length === 1) return row(urls[0], title);
     if (!title) return urls.map(url => row(url));
-    const details = urls.map(sourceDetails);
-    const icon = details.every(item => item.host === details[0].host) ? details[0].icon : null;
-    const pdf = details.every(item => item.pdf);
     return (
         <li className="source-group">
             <button className="source-group-head" type="button" aria-expanded={editing || open}
                 disabled={editing} onClick={() => setOpen(value => !value)}>
-                <span className="source-icon"><SiteIcon info={{ icon, pdf }} /></span>
+                <GroupIcons urls={urls} />
                 <span className="source-link-text">{title}</span>
                 <span className="source-group-count">{urls.length}</span>
                 {!editing && <ChevronDown size={15} />}

@@ -43,6 +43,47 @@ describe('SourcesBlock', () => {
         expect(container.childElementCount).toBe(0);
     });
 
+    it('recognises aliases and document types without trusting partial domain matches', () => {
+        const icon = url => sourceDetails(url).icon;
+        expect(icon('https://www.VK.com/wall1')).toBe('/sites/vk.com.png');
+        expect(icon('https://m.vk.com/club1')).toBe(icon('https://vk.ru/club1'));
+        expect(icon('https://docs.google.com/forms/d/x')).toBe('/sites/googleforms.svg');
+        expect(icon('https://docs.google.com/spreadsheets/d/x')).toBe('/sites/googlesheets.svg');
+        expect(icon('https://docs.google.com/document/d/x')).toBe('/sites/googledocs.svg');
+        expect(icon('https://news.nsu.ru/')).toBe('/sites/nsu.png');
+        expect(icon('https://vk.com.example/')).toBeUndefined();
+        expect(icon('https://unknown.example/?site=vk.com')).toBeUndefined();
+        expect(icon('https://constructor/')).toBeUndefined();
+    });
+
+    it('shows up to three distinct icons on collapsed groups and retains individual destinations', () => {
+        const sources = ['vk.com/a', 'vk.ru/b', 't.me/c', 'github.com/d', 'nsu.ru/e']
+            .map(url => ({ source_url: 'https://' + url, document_title: 'Сервисы' }));
+        const { container } = render(<Chat sources={sources} />);
+        const icons = container.querySelectorAll('.source-icon-stack img');
+        expect([...icons].map(img => img.getAttribute('src'))).toEqual([
+            '/sites/vk.com.png', '/sites/t.me.png', '/sites/github.com.png',
+        ]);
+        fireEvent.click(button(/Сервисы/));
+        expect(screen.getAllByRole('link')).toHaveLength(sources.length);
+    });
+
+    it('uses one NSU mark for a group with different NSU colours', () => {
+        const { container } = render(<Chat sources={[first, { ...first, source_url: 'https://priem.nsu.ru/' }]} />);
+        expect(container.querySelectorAll('.source-icon-stack img')).toHaveLength(1);
+        fireEvent.click(button(/Поступление/));
+        const links = container.querySelectorAll('.source-link img');
+        expect([...links].map(el => el.getAttribute('src'))).toEqual(['/sites/nsu.png', '/sites/education.ico']);
+    });
+
+    it('falls back to a globe on a failed image without changing the link', () => {
+        const { container } = render(<Chat />);
+        fireEvent.error(container.querySelector('.source-icon img'));
+        expect(container.querySelector('.source-icon img')).toBeNull();
+        expect(container.querySelector('.source-icon svg')).toBeTruthy();
+        expect(screen.getByRole('link').href).toBe(first.source_url);
+    });
+
     it('uses original positions even across title groups, invalid rows and duplicates', async () => {
         render(<Chat sources={[first, {}, second, third, third]} />);
         start();

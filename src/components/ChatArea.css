@@ -277,6 +277,31 @@
     overflow-wrap: anywhere;
 }
 
+/* Keep the start of wide equations reachable, including in Arena's carousel. */
+.message-markdown .formula-block,
+.message-markdown .formula-inline {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    overflow-wrap: normal;
+}
+.message-markdown .formula-block {
+    display: block;
+    margin: 0.75rem 0;
+}
+.message-markdown .formula-block .katex-display {
+    width: max-content;
+    min-width: 100%;
+    margin: 0;
+    padding: 0.2em;
+}
+.message-markdown .formula-inline {
+    display: inline-block;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
 /* A table scrolls sideways inside its own box, never the page. */
 .message-markdown .table-scroll {
     max-width: 100%;

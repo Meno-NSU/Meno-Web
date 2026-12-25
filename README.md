@@ -47,6 +47,17 @@ This project uses a GitHub Actions CI workflow to validate the codebase. On ever
 - Lints the code using ESLint (`npm run lint`)
 - Builds the production bundle (`npm run build`)
 
+### Formulas in answers
+
+Chat and both Arena answers support inline `$x^2$` and display `$$x^2$$` math.
+Display delimiters can also go on their own lines. Keep single-dollar delimiters
+next to the expression, with no spaces inside either end. Escape a literal dollar
+as `\$` or put examples in Markdown code. Copying an answer keeps its original TeX.
+
+The Markdown parser uses the tokenizer from `remark-math` to check boundaries
+before consuming text. The KaTeX renderer and fonts load on demand. The npm
+override keeps the tokenizer on the same patched KaTeX version as the renderer.
+
 ### Sources under an answer
 
 The source editor requires the gateway with migration `0021_source_marks`. Deploy the API first.

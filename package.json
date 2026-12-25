@@ -17,12 +17,19 @@
     "@phosphor-icons/core": "^2.1.1",
     "express": "^5.1.0",
     "http-proxy-middleware": "^3.0.11",
+    "katex": "0.18.4",
+    "micromark-extension-math": "^3.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.5",
     "remark-breaks": "^4.0.0",
     "remark-gfm": "^4.0.1"
+  },
+  "overrides": {
+    "micromark-extension-math": {
+      "katex": "$katex"
+    }
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

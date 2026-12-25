@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import Expandable from './Expandable.jsx';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { remarkAnswerMath } from './remarkAnswerMath.js';
+import AnswerFormula from './AnswerFormula.jsx';
 import { AlertCircle, ChevronRight, Copy, Check, ChevronDown, Brain, Trophy, ArrowCircleLeft, ArrowCircleRight, Handshake, ThumbsDown, Stop, Loader, RotateCw, Wrench } from './icons.jsx';
 import { useTranslation } from '../i18n.js';
 import ChatInput from './ChatInput.jsx';
@@ -31,15 +33,29 @@ const MARKDOWN_COMPONENTS = {
     ),
 };
 
+const ARENA_COMPONENTS = { ...MARKDOWN_COMPONENTS, 'answer-formula': AnswerFormula };
+
 // The answer itself: the same links, and a table scrolls sideways inside its own
 // box — a wide table must not make the whole chat scroll sideways on a phone.
 const ANSWER_COMPONENTS = {
-    ...MARKDOWN_COMPONENTS,
+    ...ARENA_COMPONENTS,
     // eslint-disable-next-line no-unused-vars
     table: ({ node, ...props }) => (
         <div className="table-scroll"><table {...props} /></div>
     ),
 };
+
+// Don't parse previous turns (or the other side of a duel) on every new token.
+const AnswerMarkdown = memo(function AnswerMarkdown({ children, arena = false }) {
+    return (
+        <ReactMarkdown
+            remarkPlugins={[remarkGfm, remarkAnswerMath]}
+            components={arena ? ARENA_COMPONENTS : ANSWER_COMPONENTS}
+        >
+            {children}
+        </ReactMarkdown>
+    );
+});
 
 // ── Think block parser ───────────────────────────────────────────────────────
 /**
@@ -318,9 +334,7 @@ function MessageBubble({ message, chatId, setChats, onRetry, isLast, models }) {
                 )}
                 {answer && (
                     <div className="message-markdown prose">
-                        <ReactMarkdown remarkPlugins={[remarkGfm]} components={ANSWER_COMPONENTS}>
-                            {answer}
-                        </ReactMarkdown>
+                        <AnswerMarkdown>{answer}</AnswerMarkdown>
                     </div>
                 )}
                 {message.notice && (
@@ -519,7 +533,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                             seg.type === 'think' ? (
                                 <ThinkBlock key={i} content={seg.content} thinkTime={seg.thinkTime} streaming={seg.streaming} />
                             ) : (
-                                <ReactMarkdown key={i} remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{seg.content}</ReactMarkdown>
+                                <AnswerMarkdown key={i} arena>{seg.content}</AnswerMarkdown>
                             )
                         )}
                         {!arenaData.a.content && arenaData.a.notice && (
@@ -547,7 +561,7 @@ export function ArenaMessageBubble({ message, chatId, setChats, isGenerating, qu
                             seg.type === 'think' ? (
                                 <ThinkBlock key={i} content={seg.content} thinkTime={seg.thinkTime} streaming={seg.streaming} />
                             ) : (
-                                <ReactMarkdown key={i} remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>{seg.content}</ReactMarkdown>
+                                <AnswerMarkdown key={i} arena>{seg.content}</AnswerMarkdown>
                             )
                         )}
                         {!arenaData.b.content && arenaData.b.notice && (

@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, cleanup, fireEvent } from '@testing-library/react';
+import { render, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import ChatArea from './ChatArea.jsx';
 import { setLanguage } from '../i18n.js';
@@ -209,6 +209,111 @@ describe('ChatArea — answer markdown', () => {
     const messages = [{ role: 'user', content: 'q' }, { role: 'assistant', content: table }];
     const { container } = render(<ChatArea {...baseProps} messages={messages} />);
     expect(container.querySelector('.message-markdown .table-scroll > table')).toBeTruthy();
+  });
+});
+
+describe('ChatArea — answer formulas', () => {
+  const chat = (content, isStreaming = false) => (
+    <ChatArea {...baseProps} isGenerating={isStreaming} messages={[
+      { role: 'user', content: 'Вопрос про $A$' },
+      { role: 'assistant', content, isStreaming },
+    ]} />
+  );
+  const formulas = el => [...el.querySelectorAll('.katex annotation')].map(node => node.textContent);
+
+  it('renders the theorem in a list and a table, copying the original Markdown', async () => {
+    const writeText = vi.fn().mockResolvedValue();
+    Object.assign(navigator, { clipboard: { writeText } });
+    const answer = '**Теорема**\n\n- Если $|A| \\le |B|$, то $A \\preceq B$.\n\n' +
+      '| [НСУ](https://www.nsu.ru/) |\n|---|\n| $A \\approx B$ |';
+    const { container, getByLabelText } = render(chat('<think>$x$</think>' + answer));
+    await waitFor(() => expect(formulas(container)).toEqual(['|A| \\le |B|', 'A \\preceq B', 'A \\approx B']));
+    expect(container.querySelector('.message-text').textContent).toBe('Вопрос про $A$');
+    expect(container.querySelector('strong').textContent).toBe('Теорема');
+    expect(container.querySelectorAll('li .formula-inline')).toHaveLength(2);
+    expect(container.querySelector('.table-scroll td .katex')).toBeTruthy();
+    expect(container.querySelector('th a').target).toBe('_blank');
+    fireEvent.click(getByLabelText('Скопировать ответ'));
+    expect(writeText).toHaveBeenCalledWith(answer);
+  });
+
+  it('leaves prices, escapes, code, and dollar signs in URLs alone', async () => {
+    const { container } = render(chat(
+      'От $5 до **$12**, $15–$20, $10.50 и $ 30. \\$x\\$. ' +
+      '[Цена](https://example.org/$abc$) за $2+2=4$.\n\n' +
+      'Цена $10, `$HOME` и `$a_b$`.\n\n```math\n$$x$$\n```',
+    ));
+    await waitFor(() => expect(formulas(container)).toEqual(['2+2=4']));
+    const markdown = container.querySelector('.message-markdown');
+    expect(markdown.textContent).toContain('От $5 до $12, $15–$20, $10.50 и $ 30. $x$.');
+    expect(markdown.querySelector('strong').textContent).toBe('$12');
+    expect(markdown.querySelector('a').href).toBe('https://example.org/$abc$');
+    expect([...markdown.querySelectorAll('code')].map(el => el.textContent.trim()))
+      .toEqual(['$HOME', '$a_b$', '$$x$$']);
+  });
+
+  it('does not absorb Markdown between prices or a formula next to a price', async () => {
+    const { container } = render(chat(
+      '5$–10$, $10, **$x$**. Цена $20, [см.](https://nsu.ru/$id$) и $y$.',
+    ));
+    await waitFor(() => expect(formulas(container)).toEqual(['x', 'y']));
+    expect(container.querySelector('strong .katex')).toBeTruthy();
+    expect(container.querySelector('.message-markdown a').href).toBe('https://nsu.ru/$id$');
+    expect(container.textContent).toContain('5$–10$, $10, ');
+  });
+
+  it('keeps multiline display math separate from trailing punctuation and prose', async () => {
+    const { container } = render(chat('$$\nx_1 + x_2\n$$.\n\n**Итог** $x_3$'));
+    await waitFor(() => expect(formulas(container)).toEqual(['x_1 + x_2', 'x_3']));
+    expect(container.querySelector('.katex-display')).toBeTruthy();
+    expect(container.querySelector('strong').textContent).toBe('Итог');
+  });
+
+  it('waits for closing delimiters while streaming and preserves the previous formula', async () => {
+    const { container, rerender } = render(chat('Начало $x^', true));
+    expect(container.textContent).toContain('Начало $x^');
+    expect(container.querySelector('.katex')).toBeNull();
+    const prefix = 'Начало $x^2$.\n\n$$\n\\frac{1}{2}\n';
+    rerender(chat(prefix + '$', true));
+    await waitFor(() => expect(formulas(container)).toEqual(['x^2']));
+    const first = container.querySelector('.katex');
+    expect(container.textContent).toContain('\\frac{1}{2}');
+    rerender(chat(prefix + '$$', true));
+    await waitFor(() => expect(formulas(container)).toEqual(['x^2', '\\frac{1}{2}']));
+    expect(container.querySelector('.katex')).toBe(first);
+    expect(container.querySelector('.katex-display .mfrac')).toBeTruthy();
+  });
+
+  it('keeps invalid or unfinished TeX readable and blocks external commands', async () => {
+    const { container } = render(chat(
+      '$\\frac{1}{$ и $x$ и $\\href{https://example.org}{link}$ и $\\includegraphics{https://example.org/x}$' +
+      '\n\n$$\nнезавершённый блок\n\n**Конец**',
+    ));
+    await waitFor(() => expect(formulas(container)).toContain('x'));
+    const markdown = container.querySelector('.message-markdown');
+    expect(markdown.textContent).toContain('$\\frac{1}{$');
+    expect(markdown.textContent).toContain('незавершённый блок');
+    expect(markdown.querySelector('strong').textContent).toBe('Конец');
+    expect(markdown.querySelector('a, img, .katex-error')).toBeNull();
+  });
+
+  it('treats the two Arena streams independently, including single-line display math', async () => {
+    const arena = content => <ChatArea {...baseProps} messages={[{
+      role: 'assistant', isArena: true, arenaData: {
+        a: { model: 'a', content: '<think>$hidden$</think> [A](https://nsu.ru/) $A$' },
+        b: { model: 'b', content, isStreaming: true },
+      },
+    }]} isGenerating />;
+    const { container, rerender } = render(arena('$$B_1'));
+    const left = container.querySelector('.arena-column.a');
+    const right = container.querySelector('.arena-column.b');
+    await waitFor(() => expect(formulas(left)).toEqual(['A']));
+    expect(left.querySelector('a').target).toBe('_blank');
+    expect(formulas(right)).toEqual([]);
+    rerender(arena('$$B_1$$'));
+    await waitFor(() => expect(formulas(right)).toEqual(['B_1']));
+    expect(right.querySelector('.katex-display')).toBeTruthy();
+    expect(formulas(left)).toEqual(['A']);
   });
 });
 
